@@ -8,18 +8,33 @@ A full-stack productivity management app that combines task tracking, habit buil
 
 ## Features
 
-- **Task Management** — create, complete, and delete tasks with priority levels and due dates; automatically sorted by due date (earliest first, undated tasks last)
-- **Habit Tracking** — daily habit completion with automatic streak counting and longest-streak record
-- **Pomodoro Timer** — customizable focus sessions with pause/reset, completion celebration modal, and optional sound alerts
-- **Distraction Tracking** — automatic tab-switch detection during active sessions, plus manual distraction logging
-- **Analytics Dashboard** — daily, weekly, and monthly views with:
-  - Productivity Score and Focus Score (custom weighted algorithms)
-  - Interactive Chart.js graphs for score trends, focus minutes, and distractions
-  - GitHub-style consistency heatmap
-- **Notes** — quick note-taking with title/content, saved per user
-- **Calendar View** — visual overview of tasks and habit completions by date
-- **Authentication** — secure JWT-based login/signup with hashed passwords
-- **Dark/Light Theme** — toggle with persistent preference
+- **Dashboard**: a greeting with what's left today, today's tasks and habits at a glance, and the two headline scores. Click a score to see exactly how it was calculated and where the most points are available
+- **Task Management**
+  - List view grouped into Overdue / Today / Upcoming, or a **Kanban board** with drag-and-drop between To do, In progress and Done
+  - Subtasks with progress bars, tags, time estimates, optional due times, and **recurring tasks** (daily / weekly / monthly) that schedule their next occurrence when completed
+  - Search, tag and priority filters; quick-add syntax such as `Revise notes #exam !high`
+  - Delete with undo
+- **Habit Tracking**: full completion history per habit
+  - Check in or undo, and backfill any of the last 7 days
+  - Daily habits or weekly targets (e.g. 3× per week, with streaks counted in weeks)
+  - Per-habit colour, 17-week heatmap, 30-day completion rate, streak milestones
+- **Focus Timer (Pomodoro)**
+  - Link a session to a task with ▶, which builds "time spent per task" against your estimate
+  - Real pause/resume, stop-and-save, presets, short/long breaks, and a progress ring
+  - Timestamp-based, so it stays accurate in background tabs; countdown shown in the tab title
+  - Browser notification and optional sound when a session ends
+- **Weekly Review**: week-over-week comparison of focus time, tasks, habits and distractions; focus by day and by hour of day; where your time went per task; top distraction reasons; auto-generated plain-English insights; one-click copyable summary
+- **Distraction Tracking**: automatic tab-switch detection during focus sessions, plus manual logging
+- **Analytics Dashboard**: daily, weekly and monthly views with Chart.js trend graphs and a GitHub-style consistency heatmap
+- **Notes**: Markdown notes with checklists you can tick in place, pinning, editing (write/preview), and search with highlighting
+- **Calendar View**: tasks, habit check-ins and focus time by date
+- **Quality of life**
+  - Keyboard shortcuts (press `?`): `1`–`8` switch pages, `N` new task, `/` search, `Space` start/pause timer, `B` board view, `T` theme
+  - Toast notifications, loading states (including a notice while the free-tier server wakes up), and helpful empty states
+  - Responsive layout with a bottom tab bar on mobile
+  - Installable as an app (PWA) with an offline-capable shell
+- **Authentication**: JWT-based login/signup with hashed passwords
+- **Dark/Light Theme**: toggle with persistent preference
 
 ---
 
@@ -68,10 +83,16 @@ productivity-saas/
 │   ├── models/        # Mongoose schemas (User, Task, Habit, FocusSession, Distraction, DailyStats, Note)
 │   ├── routes/         # Express route handlers
 │   ├── middleware/     # JWT auth middleware
+│   ├── utils/          # Timezone helpers (the client sends its local date)
 │   ├── server.js
 │   └── .env
 └── client/
-    └── index.html       # Single-page frontend
+    ├── index.html       # App shell, base styles, auth, analytics & calendar
+    ├── js/              # Feature modules: core, tasks, habits, focus, home, review, notes
+    ├── css/features.css # Styles for the feature modules and mobile layout
+    ├── icons/           # App icons
+    ├── manifest.webmanifest
+    └── sw.js            # Service worker (installable PWA)
 ```
 
 ---

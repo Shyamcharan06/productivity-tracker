@@ -26,8 +26,17 @@ router.post('/', auth, async (req, res) => {
   try {
     const DailyStats = require('../models/DailyStats');
     
+    const { startedAt, completedAt, duration, plannedDuration, interrupted, distractions, notes } = req.body;
+    let task = null;
+    if (req.body.task) {
+      const Task = require('../models/Task');
+      const owned = await Task.exists({ _id: req.body.task, user: req.user._id });
+      if (!owned) return res.status(400).json({ error: 'Unknown task' });
+      task = req.body.task;
+    }
+
     const session = new FocusSession({
-      ...req.body,
+      startedAt, completedAt, duration, plannedDuration, interrupted, distractions, notes, task,
       user: req.user._id
     });
     
@@ -41,7 +50,7 @@ router.post('/', auth, async (req, res) => {
     
     // Calculate and save scores
     const focusScore = await req.user.calculateFocusScore();
-    const productivityScore = await req.user.calculateProductivityScore();
+    const productivityScore = await req.user.calculateProductivityScore(require('../utils/localDate').localToday(req));
     stats.focusScore = focusScore;
     stats.productivityScore = productivityScore;
     
@@ -63,7 +72,7 @@ router.patch('/:id', auth, async (req, res) => {
     }
 
     const updates = req.body;
-    const allowedUpdates = ['notes', 'interrupted'];
+    const allowedUpdates = ['notes', 'interrupted', 'task'];
 
     Object.keys(updates).forEach(key => {
       if (allowedUpdates.includes(key)) {

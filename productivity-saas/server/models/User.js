@@ -94,94 +94,107 @@ userSchema.methods.getWeekNumber = function(date) {
   return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
 };
 
-userSchema.methods.calculateFocusScore = async function() {
-  const now = new Date();
-  const dayStart = new Date(now);
+// Each score is returned with the parts that produced it, so the UI can
+// explain *why* a score is what it is instead of showing a bare number.
+
+userSchema.methods.calculateFocusBreakdown = async function() {
+  const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
-  
+
   const FocusSession = require('./FocusSession');
   const sessions = await FocusSession.find({
     user: this._id,
     startedAt: { $gte: dayStart }
   });
-  
+
   if (sessions.length === 0) {
-    return 50;
+    return {
+      score: 50,
+      parts: [{ label: 'Baseline', points: 50, detail: 'No focus sessions yet today' }]
+    };
   }
-  
-  let baseScore = 50;
-  
+
   const totalMinutes = sessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
-  const timeScore = Math.min(30, (totalMinutes / 120) * 30);
-  
-  const completedSessions = sessions.filter(s => !s.interrupted).length;
-  const consistencyScore = (completedSessions / sessions.length) * 10;
-  
-  const totalDistractions = sessions.reduce((sum, s) => sum + (s.distractions || 0), 0);
-  const distractionPenalty = totalDistractions * 2;
-  
-  const interruptPenalty = (sessions.length - completedSessions) * 5;
-  
-  const tinySessionPenalty = sessions.filter(s => s.duration < 300).length * 3;
-  
-  const score = baseScore + timeScore + consistencyScore - distractionPenalty - interruptPenalty - tinySessionPenalty;
-  
-  return Math.max(0, Math.min(100, Math.round(score)));
+  const completed = sessions.filter(s => !s.interrupted).length;
+  const interrupted = sessions.length - completed;
+  const distractions = sessions.reduce((sum, s) => sum + (s.distractions || 0), 0);
+  const tiny = sessions.filter(s => s.duration < 300).length;
+
+  const parts = [
+    { label: 'Baseline', points: 50, detail: 'Everyone starts at 50' },
+    { label: 'Focus time', points: Math.min(30, (totalMinutes / 120) * 30), detail: `${totalMinutes} of 120 min target` },
+    { label: 'Consistency', points: (completed / sessions.length) * 10, detail: `${completed}/${sessions.length} sessions finished` },
+    { label: 'Distractions', points: -distractions * 2, detail: `${distractions} × −2` },
+    { label: 'Interruptions', points: -interrupted * 5, detail: `${interrupted} × −5` },
+    { label: 'Very short sessions', points: -tiny * 3, detail: `${tiny} under 5 min × −3` }
+  ].map(p => ({ ...p, points: Math.round(p.points * 10) / 10 }));
+
+  const raw = parts.reduce((sum, p) => sum + p.points, 0);
+  return { score: Math.max(0, Math.min(100, Math.round(raw))), parts };
 };
 
-userSchema.methods.calculateProductivityScore = async function() {
-  const now = new Date();
-  const weekStart = new Date(now);
+userSchema.methods.calculateFocusScore = async function() {
+  return (await this.calculateFocusBreakdown()).score;
+};
+
+/**
+ * @param {string} [localToday] the user's local date 'YYYY-MM-DD', used to
+ *   count habit check-ins in the user's own week
+ */
+userSchema.methods.calculateProductivityBreakdown = async function(localToday) {
+  const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
   weekStart.setHours(0, 0, 0, 0);
-  
+
   const Task = require('./Task');
   const Habit = require('./Habit');
   const FocusSession = require('./FocusSession');
   const Distraction = require('./Distraction');
-  
+
   const [tasks, habits, sessions, distractions] = await Promise.all([
     Task.find({ user: this._id, createdAt: { $gte: weekStart } }),
     Habit.find({ user: this._id }),
     FocusSession.find({ user: this._id, startedAt: { $gte: weekStart } }),
     Distraction.find({ user: this._id, createdAt: { $gte: weekStart } })
   ]);
-  
-  const hasAnyData = tasks.length > 0 || sessions.length > 0 || habits.length > 0;
-  
-  if (!hasAnyData) {
-    return 0;
+
+  if (tasks.length === 0 && sessions.length === 0 && habits.length === 0) {
+    return { score: 0, parts: [], empty: true };
   }
-  
-  const totalTasks = tasks.length;
+
+  const clamp = x => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
+
   const completedTasks = tasks.filter(t => t.status === 'completed').length;
-  const taskScore = totalTasks > 0 ? completedTasks / totalTasks : 0;
-  
-  const totalFocusMinutes = sessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
-  const targetFocusMinutes = 300;
-  const focusTimeScore = targetFocusMinutes > 0 && totalFocusMinutes > 0 ? Math.min(totalFocusMinutes / targetFocusMinutes, 1) : 0;
-  
-  const totalHabits = habits.length;
-  const habitsCompletedThisWeek = habits.filter(h => {
-    if (!h.lastCompletedDate) return false;
-    const lastCompleted = new Date(h.lastCompletedDate);
-    return lastCompleted >= weekStart;
-  }).length;
-  const habitScore = totalHabits > 0 ? habitsCompletedThisWeek / totalHabits : 0;
-  
-  const distractionCount = distractions.length;
-  const maxAllowedDistractions = 20;
-  const distractionScore = maxAllowedDistractions > 0 ? Math.max(0, 1 - (distractionCount / maxAllowedDistractions)) : 0;
-  
-  const clampedTaskScore = Math.max(0, Math.min(1, isNaN(taskScore) ? 0 : taskScore));
-  const clampedFocusTimeScore = Math.max(0, Math.min(1, isNaN(focusTimeScore) ? 0 : focusTimeScore));
-  const clampedHabitScore = Math.max(0, Math.min(1, isNaN(habitScore) ? 0 : habitScore));
-  const clampedDistractionScore = Math.max(0, Math.min(1, isNaN(distractionScore) ? 0 : distractionScore));
-  
-  const rawScore = (0.4 * clampedTaskScore + 0.3 * clampedFocusTimeScore + 0.2 * clampedHabitScore + 0.1 * clampedDistractionScore) * 100;
-  const finalScore = isNaN(rawScore) ? 0 : Math.round(Math.max(0, Math.min(100, rawScore)));
-  
-  return finalScore;
+  const taskScore = clamp(tasks.length ? completedTasks / tasks.length : 0);
+
+  const focusMinutes = sessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
+  const focusScore = clamp(focusMinutes / 300);
+
+  // Each habit contributes its progress toward its own weekly target
+  const today = localToday || new Date().toISOString().slice(0, 10);
+  const localWeekStart = Habit.weekStart(today);
+  const habitProgress = habits.map(h => {
+    const done = (h.completions || []).filter(d => d >= localWeekStart && d <= today).length;
+    return Math.min(1, done / (h.targetPerWeek || 7));
+  });
+  const habitScore = clamp(habits.length ? habitProgress.reduce((a, b) => a + b, 0) / habits.length : 0);
+  const habitsOnTrack = habitProgress.filter(p => p >= 1).length;
+
+  const distractionScore = clamp(1 - distractions.length / 20);
+
+  const parts = [
+    { label: 'Tasks', weight: 40, ratio: taskScore, detail: `${completedTasks}/${tasks.length} tasks created this week done` },
+    { label: 'Focus time', weight: 30, ratio: focusScore, detail: `${focusMinutes} of 300 min weekly target` },
+    { label: 'Habits', weight: 20, ratio: habitScore, detail: `${habitsOnTrack}/${habits.length} habits hit their weekly target` },
+    { label: 'Low distraction', weight: 10, ratio: distractionScore, detail: `${distractions.length} distractions (20 = zero points)` }
+  ].map(p => ({ ...p, points: Math.round(p.weight * p.ratio * 10) / 10 }));
+
+  const raw = parts.reduce((sum, p) => sum + p.weight * p.ratio, 0);
+  return { score: Math.round(Math.max(0, Math.min(100, raw))), parts };
+};
+
+userSchema.methods.calculateProductivityScore = async function(localToday) {
+  return (await this.calculateProductivityBreakdown(localToday)).score;
 };
 
 module.exports = mongoose.model('User', userSchema);

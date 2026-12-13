@@ -1,5 +1,22 @@
 const mongoose = require('mongoose');
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Dates are stored as 'YYYY-MM-DD' strings in the *user's* local calendar,
+// so a check-in at 11pm in India doesn't land on the wrong day on a UTC server.
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// Sunday-based week key, matching the rest of the app (weeks start on Sunday)
+function weekStart(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
+
 const habitSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
@@ -10,20 +27,35 @@ const habitSchema = new mongoose.Schema({
   name: {
     type: String,
     required: true,
-    trim: true
+    trim: true,
+    maxlength: 80
   },
-  streak: {
+  description: {
+    type: String,
+    default: '',
+    maxlength: 300
+  },
+  color: {
+    type: String,
+    default: '#8b5cf6',
+    match: /^#[0-9a-fA-F]{6}$/
+  },
+  // How many days per week the user aims for (7 = every day)
+  targetPerWeek: {
     type: Number,
-    default: 0
+    default: 7,
+    min: 1,
+    max: 7
   },
-  longestStreak: {
-    type: Number,
-    default: 0
+  // Full completion history: local dates, 'YYYY-MM-DD', sorted ascending
+  completions: {
+    type: [String],
+    default: []
   },
-  lastCompletedDate: {
-    type: Date,
-    default: null
-  },
+  // Derived fields, kept in sync by recompute() so older code paths still work
+  streak: { type: Number, default: 0 },
+  longestStreak: { type: Number, default: 0 },
+  lastCompletedDate: { type: Date, default: null },
   createdAt: {
     type: Date,
     default: Date.now
@@ -32,39 +64,93 @@ const habitSchema = new mongoose.Schema({
 
 habitSchema.index({ user: 1, createdAt: -1 });
 
-habitSchema.methods.completeForToday = function() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  if (!this.lastCompletedDate) {
-    this.streak = 1;
-    this.longestStreak = 1;
-    this.lastCompletedDate = today;
-    return true;
-  }
-  
-  const lastCompleted = new Date(this.lastCompletedDate);
-  lastCompleted.setHours(0, 0, 0, 0);
-  
-  if (lastCompleted.getTime() === today.getTime()) {
-    return false;
-  }
-  
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  
-  if (lastCompleted.getTime() === yesterday.getTime()) {
-    this.streak += 1;
-  } else {
-    this.streak = 1;
-  }
-  
-  if (this.streak > this.longestStreak) {
-    this.longestStreak = this.streak;
-  }
-  
-  this.lastCompletedDate = today;
+habitSchema.statics.isValidDate = (s) => typeof s === 'string' && DATE_RE.test(s);
+
+/**
+ * Older habits only stored a streak and a last-completed date. Rebuild the
+ * history they imply (streak consecutive days ending on lastCompletedDate).
+ */
+habitSchema.methods.migrateLegacy = function() {
+  if (this.completions.length > 0 || !this.lastCompletedDate) return false;
+  const last = new Date(this.lastCompletedDate).toISOString().slice(0, 10);
+  const n = Math.max(1, this.streak || 1);
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) days.push(addDays(last, -i));
+  this.completions = days;
   return true;
 };
 
+/**
+ * Recalculate streaks from the completion history.
+ * - Daily habits (target 7): streak = consecutive days, alive if the last
+ *   completion was today or yesterday.
+ * - Weekly-target habits: streak = consecutive weeks that met the target;
+ *   the current week counts once the target is reached and never breaks it.
+ */
+habitSchema.methods.recompute = function(today) {
+  const days = [...new Set(this.completions)].filter(d => DATE_RE.test(d)).sort();
+  this.completions = days;
+  this.lastCompletedDate = days.length ? new Date(days[days.length - 1] + 'T12:00:00Z') : null;
+
+  if (days.length === 0) {
+    this.streak = 0;
+    this.longestStreak = 0;
+    return;
+  }
+
+  if (this.targetPerWeek >= 7) {
+    let longest = 1, run = 1;
+    for (let i = 1; i < days.length; i++) {
+      run = addDays(days[i - 1], 1) === days[i] ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    const last = days[days.length - 1];
+    const alive = last === today || last === addDays(today, -1);
+    this.streak = alive ? run : 0;
+    this.longestStreak = longest;
+    return;
+  }
+
+  // Weekly target mode
+  const perWeek = {};
+  days.forEach(d => { const w = weekStart(d); perWeek[w] = (perWeek[w] || 0) + 1; });
+  const thisWeek = weekStart(today);
+  const met = w => (perWeek[w] || 0) >= this.targetPerWeek;
+
+  let streak = met(thisWeek) ? 1 : 0;
+  let w = addDays(thisWeek, -7);
+  while (met(w)) { streak++; w = addDays(w, -7); }
+
+  const weeks = Object.keys(perWeek).sort();
+  let longest = 0, run = 0, prev = null;
+  weeks.forEach(wk => {
+    if (met(wk)) {
+      run = prev && addDays(prev, 7) === wk ? run + 1 : 1;
+      longest = Math.max(longest, run);
+      prev = wk;
+    } else {
+      run = 0; prev = null;
+    }
+  });
+
+  this.streak = streak;
+  this.longestStreak = Math.max(longest, streak);
+};
+
+habitSchema.methods.toggleDate = function(dateStr, today) {
+  const idx = this.completions.indexOf(dateStr);
+  let done;
+  if (idx >= 0) {
+    this.completions.splice(idx, 1);
+    done = false;
+  } else {
+    this.completions.push(dateStr);
+    done = true;
+  }
+  this.recompute(today);
+  return done;
+};
+
 module.exports = mongoose.model('Habit', habitSchema);
+module.exports.addDays = addDays;
+module.exports.weekStart = weekStart;

@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Productivity Tracker</title>
+    <meta name="description" content="Tasks, habits, focus sessions and weekly reviews in one place.">
+    <meta name="theme-color" content="#0a1628">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <audio id="pomodoroAlarm" preload="auto">
         <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" type="audio/ogg">
@@ -1267,6 +1272,8 @@
         box-shadow: var(--shadow);
     }
 </style>
+    <!-- Feature styles load after the base styles so they can extend them -->
+    <link rel="stylesheet" href="css/features.css">
 </head>
 <body>
     <!-- AUTH SECTION -->
@@ -1327,6 +1334,10 @@
                 <span class="sidebar-icon">🔁</span>
                 <span class="sidebar-label">Habits</span>
             </a>
+            <a href="#" class="sidebar-item" data-page="review">
+                <span class="sidebar-icon">🗓️</span>
+                <span class="sidebar-label">Weekly Review</span>
+            </a>
             <a href="#" class="sidebar-item" data-page="analytics">
                 <span class="sidebar-icon">📊</span>
                 <span class="sidebar-label">Analytics</span>
@@ -1337,7 +1348,7 @@
             </a>
             <a href="#" class="sidebar-item" data-page="pomodoro">
                 <span class="sidebar-icon">⏳</span>
-                <span class="sidebar-label">Pomodoro</span>
+                <span class="sidebar-label">Focus</span>
             </a>
             <a href="#" class="sidebar-item" data-page="notes">
                 <span class="sidebar-icon">📝</span>
@@ -1350,6 +1361,7 @@
                 <h1 class="page-title" id="pageTitle">Dashboard</h1>
                 <div class="header-actions">
                     <span class="username" id="username">Welcome</span>
+                    <button class="theme-toggle" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onclick="showShortcutHelp()">⌨️</button>
                     <div class="theme-toggle" id="themeToggle">
                         <span id="themeIcon">🌙</span>
                     </div>
@@ -1359,90 +1371,126 @@
 
             <!-- HOME PAGE -->
             <div id="page-home" class="page-content">
-                <div class="grid-2 mb-30">
-                    <div class="card stat-card">
-                        <div class="stat-value" id="homeFocusScore">0</div>
-                        <div class="stat-label">Sessions Today</div>
+                <div class="home-hero mb-30">
+                    <div>
+                        <h2 id="homeGreeting">Hello</h2>
+                        <p id="homeSummary"></p>
                     </div>
-                    <div class="card stat-card">
-                        <div class="stat-value" id="homeProductivityScore">0%</div>
-                        <div class="stat-label">Tasks Completed</div>
-                    </div>
-                </div>
-
-                <div class="grid-3 mb-30">
-                    <div class="card insight-card">
-                        <div class="insight-icon">🔥</div>
-                        <div class="insight-content">
-                            <h3 id="homeStreak">0</h3>
-                            <p>Total Tasks</p>
-                        </div>
-                    </div>
-                    <div class="card insight-card">
-                        <div class="insight-icon">📅</div>
-                        <div class="insight-content">
-                            <h3 id="homeDueToday">0</h3>
-                            <p>Due Today</p>
-                        </div>
-                    </div>
-                    <div class="card insight-card">
-                        <div class="insight-icon">⚠️</div>
-                        <div class="insight-content">
-                            <h3 id="homeOverdue">0</h3>
-                            <p>Overdue</p>
-                        </div>
+                    <div class="quick-add">
+                        <input type="text" class="input" id="quickTaskInput" placeholder="Add a task for today…  try #tag !high"
+                               onkeydown="if(event.key==='Enter') quickAddTask()">
+                        <button class="btn" onclick="quickAddTask()">Add</button>
                     </div>
                 </div>
 
-                <div class="grid-2">
+                <div class="grid-4 mb-30">
+                    <button class="card stat-card stat-button" onclick="showScoreBreakdown('focus')" title="How is this calculated?">
+                        <div class="stat-value" id="homeFocusScore">–</div>
+                        <div class="stat-label">Focus score today <span class="why">why?</span></div>
+                    </button>
+                    <button class="card stat-card stat-button" onclick="showScoreBreakdown('productivity')" title="How is this calculated?">
+                        <div class="stat-value" id="homeProductivityScore">–</div>
+                        <div class="stat-label">Productivity this week <span class="why">why?</span></div>
+                    </button>
+                    <div class="card stat-card">
+                        <div class="stat-value" id="homeFocusMinutes">0m</div>
+                        <div class="stat-label" id="homeSessions">0 sessions today</div>
+                    </div>
+                    <div class="card stat-card">
+                        <div class="stat-value" id="homeHabitsDone">0/0</div>
+                        <div class="stat-label">Habits done today</div>
+                    </div>
+                </div>
+
+                <div class="grid-3 home-grid">
                     <div class="card">
-                        <h2 class="section-title">Quick Add Task</h2>
-                        <input type="text" class="input mb-20" id="quickTaskInput" placeholder="What needs to be done?">
-                        <button class="btn" onclick="quickAddTask()">Add Task</button>
+                        <h2 class="section-title">Today</h2>
+                        <div id="homeTodayTasks"></div>
                     </div>
                     <div class="card">
+                        <h2 class="section-title">Habits</h2>
+                        <div id="homeHabits" class="mini-habits"></div>
+                    </div>
+                    <div class="card home-timer">
                         <h2 class="section-title">Focus Timer</h2>
-                        <p style="font-size: 48px; text-align: center; margin: 20px 0;" id="homeTimerDisplay">25:00</p>
-                        <button class="btn" onclick="navigateTo('pomodoro')">Start Focus Session</button>
+                        <p class="home-timer-display" id="homeTimerDisplay">25:00</p>
+                        <p class="home-focus-task" id="homeFocusTask"></p>
+                        <button class="btn" id="homeTimerBtn" onclick="navigateTo('pomodoro'); if (!pomodoroInterval) startPomodoro();">Start Focus Session</button>
+                        <a href="#" class="see-all" onclick="navigateTo('review'); return false;">See your weekly review →</a>
                     </div>
                 </div>
             </div>
 
             <!-- TASKS PAGE -->
             <div id="page-tasks" class="page-content hidden">
-                <div class="card mb-30">
+                <div class="card mb-20">
                     <div class="task-form">
-                        <input type="text" class="input" id="taskName" placeholder="Task name">
-                        <select class="input" id="taskPriority">
+                        <input type="text" class="input" id="taskName" placeholder="Task name: try “Revise notes #exam !high”"
+                               onkeydown="if(event.key==='Enter') addTask()">
+                        <select class="input" id="taskPriority" aria-label="Priority">
                             <option value="low">Low</option>
-                            <option value="medium">Medium</option>
+                            <option value="medium" selected>Medium</option>
                             <option value="high">High</option>
                         </select>
-                        <input type="date" class="input" id="taskDate">
-                        <input type="time" class="input" id="taskTime">
+                        <input type="date" class="input" id="taskDate" aria-label="Due date">
+                        <input type="time" class="input" id="taskTime" aria-label="Due time (optional)">
                         <button class="btn" onclick="addTask()">Add Task</button>
                     </div>
+                    <button class="link-btn" onclick="openTaskModal()">+ More options (subtasks, estimate, repeat…)</button>
                 </div>
 
-                <div class="card mb-30">
-                    <h2 class="section-title">Active Tasks</h2>
-                    <div id="activeTasksList"></div>
+                <div class="task-toolbar mb-20">
+                    <input type="search" class="input" id="taskSearch" placeholder="Search tasks  ( / )"
+                           oninput="taskFilter.search = this.value; renderTasks()">
+                    <select class="input" id="taskPriorityFilter" aria-label="Filter by priority"
+                            onchange="taskFilter.priority = this.value; renderTasks()">
+                        <option value="">All priorities</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                    <div class="segmented">
+                        <button data-task-view="list" onclick="toggleTaskView('list')">☰ List</button>
+                        <button data-task-view="board" onclick="toggleTaskView('board')">▦ Board</button>
+                    </div>
                 </div>
+                <div id="taskTagFilters" class="chip-row mb-20"></div>
 
-                <div class="card">
-                    <h2 class="section-title">Completed Tasks</h2>
-                    <div id="completedTasksList"></div>
-                </div>
+                <div id="taskListView" class="card"></div>
+                <div id="taskBoardView" class="task-board hidden"></div>
             </div>
 
             <!-- HABITS PAGE -->
             <div id="page-habits" class="page-content hidden">
                 <div class="card mb-30">
-                    <input type="text" class="input" id="habitName" placeholder="Enter new habit..." style="margin-bottom: 15px;">
-                    <button class="btn" onclick="addHabit()">Add Habit</button>
+                    <div class="habit-form">
+                        <input type="text" class="input" id="habitName" placeholder="New habit, e.g. Read 10 pages"
+                               onkeydown="if(event.key==='Enter') addHabit()">
+                        <select class="input" id="habitTarget" aria-label="How often">
+                            <option value="7">Every day</option>
+                            <option value="6">6× per week</option>
+                            <option value="5">5× per week</option>
+                            <option value="4">4× per week</option>
+                            <option value="3">3× per week</option>
+                            <option value="2">2× per week</option>
+                            <option value="1">1× per week</option>
+                        </select>
+                        <button class="btn" onclick="addHabit()">Add Habit</button>
+                    </div>
+                    <p class="hint">Missed a day? Click any of the last 7 days on a habit to fill it in.</p>
                 </div>
 
                 <div class="grid-3" id="habitsList"></div>
+            </div>
+
+            <!-- WEEKLY REVIEW PAGE -->
+            <div id="page-review" class="page-content hidden">
+                <div class="card mb-30 review-nav">
+                    <button class="btn btn-secondary" onclick="changeReviewWeek(-1)">← Previous</button>
+                    <h2 id="reviewRange">This week</h2>
+                    <button class="btn btn-secondary" id="reviewNextBtn" onclick="changeReviewWeek(1)">Next →</button>
+                </div>
+                <div id="reviewBody"></div>
             </div>
 
             <!-- ANALYTICS PAGE -->
@@ -1503,12 +1551,14 @@
                             <span class="score-value" id="productivityScoreValue">0%</span>
                         </div>
                         <div class="score-title">Productivity Score</div>
+                        <button class="link-btn" onclick="showScoreBreakdown('productivity')">How is this calculated?</button>
                     </div>
                     <div class="card score-card">
                         <div class="score-circle">
                             <span class="score-value" id="focusScoreValue">0%</span>
                         </div>
                         <div class="score-title">Focus Score</div>
+                        <button class="link-btn" onclick="showScoreBreakdown('focus')">How is this calculated?</button>
                     </div>
                 </div>
 
@@ -1619,35 +1669,54 @@
             <div id="page-notes" class="page-content hidden">
                 <div class="card mb-30">
                     <input type="text" class="input mb-20" id="noteTitle" placeholder="Note title">
-                    <textarea class="textarea mb-20" id="noteContent" placeholder="Write your note here..." rows="6"></textarea>
-                    <button class="btn" onclick="addNote()">Save Note</button>
+                    <textarea class="textarea mb-20" id="noteContent" rows="6"
+                              placeholder="Write your note… Markdown works: **bold**, *italic*, # heading, - list, - [ ] checklist"
+                              onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault(); addNote()}"></textarea>
+                    <div class="note-form-foot">
+                        <span class="hint">Ctrl+Enter to save</span>
+                        <button class="btn" onclick="addNote()">Save Note</button>
+                    </div>
                 </div>
 
-                <div id="notesList"></div>
+                <input type="search" class="input mb-20" id="noteSearch" placeholder="Search notes  ( / )"
+                       oninput="noteSearch = this.value; renderNotes()">
+                <div id="notesList" class="notes-grid"></div>
             </div>
 
             <!-- POMODORO PAGE -->
             <div id="page-pomodoro" class="page-content hidden">
                 <div class="pomodoro-layout">
                     <div class="pomodoro-left">
-                        <div class="timer-circle" id="pomodoroCircle">
-                            <div class="timer-label">Focus Session</div>
-                            <div class="timer-display" id="pomodoroDisplay">25:00</div>
+                        <div class="focus-task-picker">
+                            <label for="focusTaskSelect">Working on</label>
+                            <select class="input" id="focusTaskSelect" onchange="selectFocusTask(this.value)"></select>
                         </div>
-                        
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
-                            <label style="color: var(--text-secondary); font-size: 14px;">
-                                <input type="checkbox" id="soundToggle" checked style="margin-right: 5px;">
-                                Sound alerts
-                            </label>
+
+                        <div class="timer-circle" id="pomodoroCircle">
+                            <div class="timer-label" id="pomodoroModeLabel">Focus Session</div>
+                            <div class="timer-display" id="pomodoroDisplay">25:00</div>
+                            <div class="timer-task" id="pomodoroTaskLabel"></div>
+                        </div>
+
+                        <div class="preset-row">
+                            <button class="chip preset-chip" onclick="setPomodoroPreset(15)">15</button>
+                            <button class="chip preset-chip" onclick="setPomodoroPreset(25)">25</button>
+                            <button class="chip preset-chip" onclick="setPomodoroPreset(50)">50</button>
+                            <button class="chip preset-chip" onclick="setPomodoroPreset(90)">90</button>
+                            <input type="number" class="input" id="pomodoroMinutes" min="1" max="180" value="25" aria-label="Minutes"
+                                   style="width: 80px;" onchange="if (!pomodoroInterval && !timerPaused) resetPomodoro()">
+                            <span class="hint">min</span>
                         </div>
 
                         <div class="pomodoro-controls">
-                            <input type="number" class="input" id="pomodoroMinutes" placeholder="Min" value="25" style="width: 70px;">
-                            <button class="btn btn-small" onclick="startPomodoro()">Start</button>
-                            <button class="btn-secondary btn btn-small" onclick="pausePomodoro()">Pause</button>
-                            <button class="btn-secondary btn btn-small" onclick="resetPomodoro()">Reset</button>
+                            <button class="btn" id="pomoMainBtn" onclick="togglePomodoro()">Start</button>
+                            <button class="btn-secondary btn" id="pomoStopBtn" onclick="stopPomodoro()" disabled>Stop</button>
+                            <button class="btn-secondary btn" onclick="resetPomodoro()">Reset</button>
                         </div>
+
+                        <label class="sound-toggle">
+                            <input type="checkbox" id="soundToggle" checked> Sound alerts
+                        </label>
 
                         <div class="pomodoro-stats">
                             <div class="stat-row">
@@ -1703,6 +1772,13 @@
     </div>
 </div>
 
+<script src="js/core.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/habits.js"></script>
+<script src="js/focus.js"></script>
+<script src="js/home.js"></script>
+<script src="js/review.js"></script>
+<script src="js/notes.js"></script>
 <script>
     const API_URL = 'https://productivity-tracker-eau2.onrender.com/api';
         function getLocalDateStr(date = new Date()) {
@@ -1828,6 +1904,7 @@
     });
 
     async function loadUser() {
+        showLoading('Signing you in…');
         try {
             const res = await fetch(`${API_URL}/auth/me`, {
                 headers: { 'Authorization': `Bearer ${token}` }
@@ -1839,22 +1916,28 @@
                 document.getElementById('username').textContent = `Welcome, ${currentUser.name}`;
                 document.getElementById('authSection').classList.add('hidden');
                 document.getElementById('appSection').classList.remove('hidden');
-                loadAllData();
+                await loadAllData();
             } else {
                 logout();
             }
         } catch (err) {
-            logout();
+            hideLoading();
+            showAuthError('Could not reach the server. Check your connection and try again.');
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('appSection').classList.add('hidden');
         }
     }
 
     function logout() {
-        if (pomodoroInterval) {
-            pausePomodoro();
+        if (pomodoroInterval || timerPaused) {
+            resetPomodoro();
         }
+        document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
+        hideLoading();
         localStorage.removeItem('token');
         token = null;
         currentUser = null;
+        tasks = []; habits = []; focusSessions = []; notes = [];
         document.getElementById('authSection').classList.remove('hidden');
         document.getElementById('appSection').classList.add('hidden');
     }
@@ -1875,283 +1958,72 @@
     function navigateTo(page) {
         document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
         document.getElementById(`page-${page}`).classList.remove('hidden');
-        
+
         document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
-        document.querySelector(`[data-page="${page}"]`).classList.add('active');
-        
+        document.querySelector(`.sidebar-item[data-page="${page}"]`).classList.add('active');
+
         const titles = {
             home: 'Dashboard',
             tasks: 'Tasks',
             habits: 'Habits',
+            review: 'Weekly Review',
             analytics: 'Analytics',
             calendar: 'Calendar',
-            pomodoro: 'Pomodoro',
-            notes:'Notes'
+            pomodoro: 'Focus',
+            notes: 'Notes'
         };
         document.getElementById('pageTitle').textContent = titles[page];
+        window.scrollTo(0, 0);
 
         if (page === 'tasks') renderTasks();
         if (page === 'habits') renderHabits();
+        if (page === 'review') loadReview();
         if (page === 'calendar') renderCalendar();
         if (page === 'analytics') {
             changeAnalyticsRange('weekly');
         }
         if (page === 'home') renderHome();
-        if (page === 'pomodoro') renderCompletedSessions();
+        if (page === 'pomodoro') { refreshFocusTaskOptions(); renderCompletedSessions(); }
         if (page === 'notes') renderNotes();
-
-    }
-
-    async function apiCall(url, options = {}) {
-        options.headers = {
-            ...options.headers,
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-        };
-        const res = await fetch(API_URL + url, options);
-        if (!res.ok) {
-            const error = await res.json();
-            throw new Error(error.error || 'API call failed');
-        }
-        return res.json();
     }
 
     async function loadAllData() {
+        showLoading();
         try {
             const [tasksData, focusData, habitsData, notesData] = await Promise.all([
                 apiCall('/tasks'),
-                apiCall('/focus'),
+                apiCall('/focus?limit=200'),
                 apiCall('/habits'),
                 apiCall('/notes')
             ]);
-            
+
             tasks = tasksData.tasks || [];
             focusSessions = focusData.sessions || [];
             habits = habitsData.habits || [];
             notes = notesData.notes || [];
-            
-            renderHome();
+
+            if (!document.getElementById('taskDate').value) {
+                document.getElementById('taskDate').value = todayStr();
+            }
+            refreshFocusTaskOptions();
             updateFocusMinutes();
+            // App shortcuts (from the installed PWA) open a specific page via ?page=
+            const requested = new URLSearchParams(location.search).get('page');
+            navigateTo(requested && document.getElementById(`page-${requested}`) ? requested : (currentPage() || 'home'));
+            if (requested) history.replaceState(null, '', location.pathname);
         } catch (err) {
             console.error('Error loading data:', err);
+            toast('Could not load your data: ' + err.message, 'error');
+        } finally {
+            hideLoading();
         }
     }
 
     function updateFocusMinutes() {
-        const todaySessions = focusSessions.filter(s => {
-            const sessionDate = new Date(s.startedAt).toDateString();
-            return sessionDate === new Date().toDateString();
-        });
-        
+        const todaySessions = todaysSessions();
         const totalMinutes = todaySessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
         document.getElementById('focusMinutesCount').textContent = totalMinutes;
         document.getElementById('sessionCount').textContent = todaySessions.length;
-    }
-
-    async function addTask() {
-        const title = document.getElementById('taskName').value;
-        const priority = document.getElementById('taskPriority').value;
-        const dueDate = document.getElementById('taskDate').value;
-
-        if (!title || !dueDate) {
-            alert('Please fill in task name and date');
-            return;
-        }
-
-        try {
-            await apiCall('/tasks', {
-                method: 'POST',
-                body: JSON.stringify({ title, priority, dueDate })
-            });
-
-            document.getElementById('taskName').value = '';
-            document.getElementById('taskDate').value = '';
-            document.getElementById('taskTime').value = '';
-            await loadAllData();
-            renderTasks();
-            renderCalendar();
-        } catch (err) {
-            alert('Failed to add task: ' + err.message);
-        }
-    }
-
-    async function quickAddTask() {
-        const title = document.getElementById('quickTaskInput').value;
-        if (!title) return;
-
-        try {
-            const today = getLocalDateStr();
-
-            await apiCall('/tasks', {
-                method: 'POST',
-                body: JSON.stringify({
-                    title,
-                    priority: 'medium',
-                    dueDate: today
-                })
-            });
-
-            document.getElementById('quickTaskInput').value = '';
-            await loadAllData();
-            renderHome();
-            alert('✅ Task added!');
-        } catch (err) {
-            alert('Failed to add task: ' + err.message);
-        }
-    }
-
-    async function toggleTask(id) {
-        const task = tasks.find(t => t._id === id);
-        if (!task) return;
-
-        try {
-            await apiCall(`/tasks/${id}`, {
-                method: 'PATCH',
-                body: JSON.stringify({
-                    status: task.status === 'completed' ? 'todo' : 'completed'
-                })
-            });
-
-            await loadAllData();
-            renderTasks();
-            renderCalendar();
-        } catch (err) {
-            alert('Failed to update task: ' + err.message);
-        }
-    }
-
-    async function deleteTask(id) {
-        if (!confirm('Delete this task?')) return;
-
-        try {
-            await apiCall(`/tasks/${id}`, { method: 'DELETE' });
-            await loadAllData();
-            renderTasks();
-            renderCalendar();
-        } catch (err) {
-            alert('Failed to delete task: ' + err.message);
-        }
-    }
-
-    function isOverdue(task) {
-        if (!task.dueDate || task.status === 'completed') return false;
-        return new Date(task.dueDate) < new Date();
-    }
-
-    function renderTasks() {
-        const active = tasks.filter(t => t.status !== 'completed');
-        active.sort((a, b) => {
-            if (!a.dueDate) return 1;
-            if (!b.dueDate) return -1;
-            return new Date(a.dueDate) - new Date(b.dueDate);
-        });
-
-        const completed = tasks.filter(t => t.status === 'completed');
-        completed.sort((a, b) => {
-            if (!a.dueDate) return 1;
-            if (!b.dueDate) return -1;
-            return new Date(a.dueDate) - new Date(b.dueDate);
-        });
-
-        const activeHtml = active.length > 0 ? active.map(task => `
-            <div class="task-item ${isOverdue(task) ? 'overdue' : ''}">
-                <div class="task-checkbox ${task.status === 'completed' ? 'checked' : ''}" onclick="toggleTask('${task._id}')"></div>
-                <div class="task-title ${task.status === 'completed' ? 'completed' : ''}">${task.title}</div>
-                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
-                <span>${new Date(task.dueDate).toLocaleDateString()}</span>
-                <button class="btn-secondary btn btn-small" onclick="deleteTask('${task._id}')">🗑️</button>
-            </div>
-        `).join('') : '<div class="empty-state">No active tasks</div>';
-
-        const completedHtml = completed.length > 0 ? completed.map(task => `
-            <div class="task-item">
-                <div class="task-checkbox checked" onclick="toggleTask('${task._id}')"></div>
-                <div class="task-title completed">${task.title}</div>
-                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
-                <span>${new Date(task.dueDate).toLocaleDateString()}</span>
-                <button class="btn-secondary btn btn-small" onclick="deleteTask('${task._id}')">🗑️</button>
-            </div>
-        `).join('') : '<div class="empty-state">No completed tasks</div>';
-
-        document.getElementById('activeTasksList').innerHTML = activeHtml;
-        document.getElementById('completedTasksList').innerHTML = completedHtml;
-    }
-
-    async function addHabit() {
-        const name = document.getElementById('habitName').value.trim();
-        if (!name) {
-            alert('Please enter a habit name');
-            return;
-        }
-
-        try {
-            await apiCall('/habits', {
-                method: 'POST',
-                body: JSON.stringify({ name })
-            });
-
-            document.getElementById('habitName').value = '';
-            await loadAllData();
-            renderHabits();
-        } catch (err) {
-            alert('Failed to add habit: ' + err.message);
-        }
-    }
-
-    async function completeHabit(id) {
-        try {
-            await apiCall(`/habits/${id}/complete`, {
-                method: 'PATCH'
-            });
-
-            await loadAllData();
-            renderHabits();
-            renderCalendar();
-        } catch (err) {
-            if (err.message.includes('already completed')) {
-                alert('✅ Habit already completed today!');
-            } else {
-                alert('Failed to complete habit: ' + err.message);
-            }
-        }
-    }
-
-    async function deleteHabit(id) {
-        if (!confirm('Delete this habit?')) return;
-
-        try {
-            await apiCall(`/habits/${id}`, { method: 'DELETE' });
-            await loadAllData();
-            renderHabits();
-        } catch (err) {
-            alert('Failed to delete habit: ' + err.message);
-        }
-    }
-
-    function renderHabits() {
-        const html = habits.length > 0 ? habits.map(habit => {
-            const currentStreak = habit.streak || 0;
-            const longestStreak = habit.longestStreak || 0;
-            
-            return `
-                <div class="card habit-card">
-                    <div class="habit-name">${habit.name}</div>
-                    <div class="streak-display">${currentStreak}</div>
-                    <p style="color: var(--text-secondary); margin-bottom: 5px; font-size: 14px;">
-                        Day Streak
-                    </p>
-                    ${longestStreak > 0 ? `
-                        <p style="color: var(--text-muted); margin-bottom: 15px; font-size: 12px;">
-                            Best: ${longestStreak} days
-                        </p>
-                    ` : '<div style="margin-bottom: 15px;"></div>'}
-                    <button class="habit-btn" onclick="completeHabit('${habit._id}')">✓</button>
-                    <button class="btn-secondary btn btn-small" style="margin-top: 10px;" onclick="deleteHabit('${habit._id}')">Delete</button>
-                </div>
-            `;
-        }).join('') : '<div class="empty-state" style="grid-column: 1/-1;">No habits yet. Add one to get started!</div>';
-
-        document.getElementById('habitsList').innerHTML = html;
     }
 
     function renderCalendar() {
@@ -2160,7 +2032,7 @@
 
         const firstDay = new Date(currentYear, currentMonth, 1).getDay();
         const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-        const today = new Date();
+        const today = todayStr();
 
         let html = '';
         for (let i = 0; i < firstDay; i++) {
@@ -2169,29 +2041,20 @@
 
         for (let day = 1; day <= daysInMonth; day++) {
             const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const isToday = day === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
-            
-            const dayTasks = tasks.filter(t => {
-                const taskDate = getLocalDateStr();
-                return taskDate === dateStr;
-            });
-            
-            const dayHabits = habits.filter(h => {
-                if (!h.lastCompletedDate) return false;
-                const habitDate = getLocalDateStr(new Date(h.lastCompletedDate));
-                return habitDate === dateStr;
-            });
-            
+            const dayTasks = tasks.filter(t => taskDateStr(t) === dateStr);
+            const habitsDone = habits.filter(h => habitDoneOn(h, dateStr)).length;
             const overdueTasks = dayTasks.filter(t => isOverdue(t));
             const dueTasks = dayTasks.filter(t => t.status !== 'completed' && !isOverdue(t));
+            const doneTasks = dayTasks.filter(t => t.status === 'completed');
 
             html += `
-                <div class="calendar-day ${isToday ? 'today' : ''}" onclick="showDayModal('${dateStr}')">
+                <div class="calendar-day ${dateStr === today ? 'today' : ''}" onclick="showDayModal('${dateStr}')"
+                     title="${dayTasks.length} task(s), ${habitsDone} habit check-in(s)">
                     ${day}
                     <div class="calendar-indicators">
                         ${overdueTasks.length ? '<div class="indicator-dot dot-red"></div>' : ''}
                         ${dueTasks.length ? '<div class="indicator-dot dot-blue"></div>' : ''}
-                        ${dayHabits.length ? '<div class="indicator-dot dot-green"></div>' : ''}
+                        ${doneTasks.length || habitsDone ? '<div class="indicator-dot dot-green"></div>' : ''}
                     </div>
                 </div>
             `;
@@ -2201,70 +2064,45 @@
     }
 
     function showDayModal(dateStr) {
-        const date = new Date(dateStr);
-        const formattedDate = date.toLocaleDateString('en-US', { 
-            weekday: 'long', 
-            year: 'numeric', 
-            month: 'long', 
-            day: 'numeric' 
+        const formattedDate = new Date(dateStr + 'T12:00:00').toLocaleDateString(undefined, {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
         });
 
-        const dayTasks = tasks.filter(t => {
-            const taskDate = new Date(t.dueDate).toISOString().split('T')[0];
-            return taskDate === dateStr;
-        });
-
-        const dayHabits = habits.filter(h => {
-            if (!h.lastCompletedDate) return false;
-            const habitDate = new Date(h.lastCompletedDate).toISOString().split('T')[0];
-            return habitDate === dateStr;
-        });
-
+        const dayTasks = tasks.filter(t => taskDateStr(t) === dateStr);
         const pendingTasks = dayTasks.filter(t => t.status !== 'completed');
         const completedTasks = dayTasks.filter(t => t.status === 'completed');
+        const dayHabits = habits.filter(h => habitDoneOn(h, dateStr));
+        const daySessions = focusSessions.filter(s => getLocalDateStr(new Date(s.startedAt)) === dateStr);
+        const dayFocus = daySessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
 
-        const modalHtml = `
-            <div class="modal-overlay" onclick="closeModal(event)">
-                <div class="modal" onclick="event.stopPropagation()">
-                    <button class="modal-close" onclick="closeModal()">×</button>
-                    <div class="modal-header">${formattedDate}</div>
-                    
-                    <div class="modal-section">
-                        <div class="modal-section-title">Pending</div>
-                        ${pendingTasks.length ? pendingTasks.map(task => `
-                            <div class="modal-item">
-                                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
-                                <span style="flex: 1">📋 ${task.title}</span>
-                            </div>
-                        `).join('') : '<div class="modal-empty">No pending items</div>'}
-                    </div>
+        const taskRow = (task, done) => `
+            <div class="modal-item" style="cursor:pointer" onclick="closeModal(); openTaskModal('${task._id}')">
+                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
+                <span style="flex: 1; ${done ? 'text-decoration: line-through; opacity: 0.7' : ''}">📋 ${esc(task.title)}</span>
+            </div>`;
 
-                    <div class="modal-section">
-                        <div class="modal-section-title">Completed</div>
-                        ${completedTasks.length ? completedTasks.map(task => `
-                            <div class="modal-item">
-                                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
-                                <span style="flex: 1; text-decoration: line-through; opacity: 0.7">📋 ${task.title}</span>
-                            </div>
-                        `).join('') : ''}
-                        ${dayHabits.length ? dayHabits.map(habit => `
-                            <div class="modal-item">
-                                <span style="flex: 1">✓ ${habit.name} (${habit.streak} day streak)</span>
-                            </div>
-                        `).join('') : ''}
-                        ${completedTasks.length === 0 && dayHabits.length === 0 ? '<div class="modal-empty">No completed items</div>' : ''}
-                    </div>
-                </div>
+        openModal(`
+            <div class="modal-header">${formattedDate}</div>
+            ${dayFocus ? `<p class="hint" style="margin-bottom:16px">⏱ ${formatMinutes(dayFocus)} of focus across ${daySessions.length} session(s)</p>` : ''}
+
+            <div class="modal-section">
+                <div class="modal-section-title">Pending</div>
+                ${pendingTasks.length ? pendingTasks.map(t => taskRow(t, false)).join('') : '<div class="modal-empty">No pending items</div>'}
             </div>
-        `;
 
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-    }
-
-    function closeModal(event) {
-        if (event && event.target.className !== 'modal-overlay') return;
-        const modal = document.querySelector('.modal-overlay');
-        if (modal) modal.remove();
+            <div class="modal-section">
+                <div class="modal-section-title">Completed</div>
+                ${completedTasks.map(t => taskRow(t, true)).join('')}
+                ${dayHabits.map(habit => `
+                    <div class="modal-item">
+                        <span style="flex: 1">✓ ${esc(habit.name)}</span>
+                    </div>`).join('')}
+                ${completedTasks.length === 0 && dayHabits.length === 0 ? '<div class="modal-empty">No completed items</div>' : ''}
+            </div>
+            ${dateStr <= todayStr() ? '' : `<button class="btn btn-secondary" onclick="closeModal(); openTaskModal(); setTimeout(() => document.getElementById('tmDate').value = '${dateStr}', 60)">+ Add task on this day</button>`}`);
     }
 
     function changeCalendarMonth(delta) {
@@ -2286,7 +2124,7 @@
     }
 
     function handleVisibilityChange() {
-        if (autoMonitorEnabled && pomodoroInterval && document.hidden) {
+        if (autoMonitorEnabled && pomodoroInterval && timerMode === 'focus' && document.hidden) {
             logAutoDistraction();
         }
     }
@@ -2294,7 +2132,7 @@
     function updateMonitorStatus() {
         const status = document.getElementById('monitorStatus');
         if (autoMonitorEnabled) {
-            status.textContent = pomodoroInterval 
+            status.textContent = pomodoroInterval && timerMode === 'focus'
                 ? '🟢 Monitoring active - tracking tab switches'
                 : '🟡 Monitor enabled - waiting for session';
             status.classList.add('active');
@@ -2328,7 +2166,7 @@
         const reason = input.value.trim();
         
         if (!reason) {
-            alert('Please enter a distraction reason');
+            toast('Please enter a distraction reason', 'error');
             return;
         }
         
@@ -2347,7 +2185,7 @@
             updateDistractionCount();
             renderDistractionList();
         } catch (err) {
-            alert('Failed to log distraction: ' + err.message);
+            toast('Failed to log distraction: ' + err.message, 'error');
         }
     }
 
@@ -2360,7 +2198,7 @@
             updateDistractionCount();
             renderDistractionList();
         } catch (err) {
-            alert('Failed to delete distraction: ' + err.message);
+            toast('Failed to delete distraction: ' + err.message, 'error');
         }
     }
 
@@ -2396,249 +2234,15 @@
         `).join('');
     }
 
-    async function startPomodoro() {
-        const minutes = parseInt(document.getElementById('pomodoroMinutes').value) || 25;
-        pomodoroSeconds = minutes * 60;
-        sessionElapsedSeconds = 0;
-        
-        if (pomodoroInterval) clearInterval(pomodoroInterval);
-        
-        currentSessionId = null;
-        currentSessionDistractions = [];
-        updateDistractionCount();
-        renderDistractionList();
-        
-        document.getElementById('pomodoroCircle').classList.add('active');
-        sessionStartTime = new Date();
-        updateMonitorStatus();
-        
-        pomodoroInterval = setInterval(() => {
-            pomodoroSeconds--;
-            sessionElapsedSeconds++;
-            updatePomodoroDisplay();
-            
-            if (pomodoroSeconds <= 0) {
-                clearInterval(pomodoroInterval);
-                pomodoroInterval = null;
-                document.getElementById('pomodoroCircle').classList.remove('active');
-                savePomodoroSession(false);
-                updateMonitorStatus();
-                showCompletionModal();
-                playAlarm();
-            }
-        }, 1000);
-    }
 
-    function playAlarm() {
-        const soundEnabled = document.getElementById('soundToggle')?.checked;
-        if (!soundEnabled) return;
-        
-        try {
-            const alarm = document.getElementById('pomodoroAlarm');
-            if (alarm) {
-                alarm.currentTime = 0;
-                alarm.play().catch(err => console.log('Autoplay blocked:', err));
-            }
-        } catch (err) {
-            console.log('Sound playback error:', err);
-        }
-    }
 
-    function showCompletionModal() {
-        const messages = [
-            'Great work! Take a well-deserved break.',
-            'Session complete! You\'re on fire today! 🔥',
-            'Awesome focus! Keep up the momentum.',
-            'Well done! Time to recharge.',
-            'Session crushed! You\'re making progress.'
-        ];
-        
-        const randomMessage = messages[Math.floor(Math.random() * messages.length)];
-        
-        const modalHTML = `
-            <div class="completion-overlay" onclick="closeCompletionModal()"></div>
-            <div class="completion-modal">
-                <h2>Session Complete!</h2>
-                <p>${randomMessage}</p>
-                <button class="btn" onclick="closeCompletionModal()">Continue</button>
-            </div>
-        `;
-        
-        document.body.insertAdjacentHTML('beforeend', modalHTML);
-    }
 
-    function closeCompletionModal() {
-        document.querySelector('.completion-overlay')?.remove();
-        document.querySelector('.completion-modal')?.remove();
-    }
 
-    async function savePomodoroSession(interrupted) {
-        try {
-            const plannedMinutes = parseInt(document.getElementById('pomodoroMinutes').value) || 25;
-            const distractionCount = currentSessionDistractions.length;
-            
-            const sessionData = await apiCall('/focus', {
-                method: 'POST',
-                body: JSON.stringify({
-                    startedAt: sessionStartTime,
-                    completedAt: new Date(),
-                    duration: sessionElapsedSeconds,
-                    plannedDuration: plannedMinutes * 60,
-                    interrupted,
-                    distractions: distractionCount
-                })
-            });
-            
-            currentSessionId = sessionData.session._id;
-            
-            for (const distraction of currentSessionDistractions) {
-                await apiCall(`/distractions/${distraction._id}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({ sessionId: currentSessionId })
-                });
-            }
-            
-            await loadAllData();
-            renderCompletedSessions();
-            
-            currentSessionDistractions = [];
-            updateDistractionCount();
-            renderDistractionList();
-        } catch (err) {
-            console.error('Failed to save session:', err);
-        }
-    }
 
-    function pausePomodoro() {
-        if (!pomodoroInterval) return;
-        
-        clearInterval(pomodoroInterval);
-        pomodoroInterval = null;
-        document.getElementById('pomodoroCircle').classList.remove('active');
-        updateMonitorStatus();
-        
-        if (confirm('Save this session?')) {
-            savePomodoroSession(true);
-        }
-    }
 
-    function resetPomodoro() {
-        if (pomodoroInterval) {
-            clearInterval(pomodoroInterval);
-            pomodoroInterval = null;
-        }
-        
-        document.getElementById('pomodoroCircle').classList.remove('active');
-        const minutes = parseInt(document.getElementById('pomodoroMinutes').value) || 25;
-        pomodoroSeconds = minutes * 60;
-        sessionElapsedSeconds = 0;
-        updatePomodoroDisplay();
-        updateMonitorStatus();
-        
-        currentSessionDistractions = [];
-        updateDistractionCount();
-        renderDistractionList();
-    }
 
-    function updatePomodoroDisplay() {
-        const mins = Math.floor(pomodoroSeconds / 60);
-        const secs = pomodoroSeconds % 60;
-        const display = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        document.getElementById('pomodoroDisplay').textContent = display;
-        document.getElementById('homeTimerDisplay').textContent = display;
-    }
 
-    function renderCompletedSessions() {
-    const todaySessions = focusSessions.filter(s => {
-        const sessionDate = new Date(s.startedAt).toDateString();
-        return sessionDate === new Date().toDateString();
-    });
 
-    const list = document.getElementById('completedSessionsList');
-    
-    if (todaySessions.length === 0) {
-        list.innerHTML = '<div class="empty-state">No sessions today</div>';
-        return;
-    }
-
-    list.innerHTML = todaySessions.map(session => {
-        const duration = Math.floor(session.duration / 60);
-        const distractionCount = session.distractions || 0;
-        const focusScore = Math.max(0, 1 - (distractionCount * 0.2));
-        const focusScorePercent = Math.round(focusScore * 100);
-        const time = new Date(session.startedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-        
-        return `
-            <div class="session-item">
-                <div class="session-duration">${duration} min</div>
-                <div class="session-details">
-                    <span>${time}</span>
-                    <span>${session.interrupted ? '⚠️ Interrupted' : '✅ Completed'}</span>
-                    <span>🎯 ${distractionCount} distractions</span>
-                    <span class="session-score">Score: ${focusScorePercent}%</span>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-    function renderHome() {
-    const today = new Date().toISOString().split('T')[0];
-
-    const dueToday = tasks.filter(t => {
-        if (!t.dueDate) return false;
-        const taskDate = new Date(t.dueDate).toISOString().split('T')[0];
-        return taskDate === today && t.status !== 'completed';
-    }).length;
-    
-    const overdue = tasks.filter(t => isOverdue(t)).length;
-    const completed = tasks.filter(t => t.status === 'completed').length;
-    const total = tasks.length;
-    
-    const totalHabits = habits.length;
-    const habitsCompletedToday = habits.filter(h => {
-        if (!h.lastCompletedDate) return false;
-        const lastCompleted = new Date(h.lastCompletedDate);
-        lastCompleted.setHours(0, 0, 0, 0);
-        const todayDate = new Date();
-        todayDate.setHours(0, 0, 0, 0);
-        return lastCompleted.getTime() === todayDate.getTime();
-    }).length;
-
-    const todaySessions = focusSessions.filter(s => {
-        const sessionDate = new Date(s.startedAt).toDateString();
-        return sessionDate === new Date().toDateString();
-    });
-    
-    const totalFocusMinutes = todaySessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
-    const targetFocusMinutes = 120;
-    const totalDistractions = todaySessions.reduce((sum, s) => sum + (s.distractions || 0), 0);
-    const maxAllowedDistractions = 10;
-    
-    const taskScore = total > 0 ? completed / total : 0;
-    const focusTimeScore = targetFocusMinutes > 0 && totalFocusMinutes > 0 ? Math.min(totalFocusMinutes / targetFocusMinutes, 1) : 0;
-    const habitScore = totalHabits > 0 ? habitsCompletedToday / totalHabits : 0;
-    const distractionScore = maxAllowedDistractions > 0 ? Math.max(0, 1 - (totalDistractions / maxAllowedDistractions)) : 0;
-    
-    const hasAnyData = total > 0 || todaySessions.length > 0 || totalHabits > 0;
-    
-    let productivityScore = 0;
-    if (hasAnyData) {
-        const clampedTaskScore = Math.max(0, Math.min(1, isNaN(taskScore) ? 0 : taskScore));
-        const clampedFocusTimeScore = Math.max(0, Math.min(1, isNaN(focusTimeScore) ? 0 : focusTimeScore));
-        const clampedHabitScore = Math.max(0, Math.min(1, isNaN(habitScore) ? 0 : habitScore));
-        const clampedDistractionScore = Math.max(0, Math.min(1, isNaN(distractionScore) ? 0 : distractionScore));
-        
-        const rawProductivity = (0.4 * clampedTaskScore + 0.3 * clampedFocusTimeScore + 0.2 * clampedHabitScore + 0.1 * clampedDistractionScore) * 100;
-        productivityScore = isNaN(rawProductivity) ? 0 : Math.round(Math.max(0, Math.min(100, rawProductivity)));
-    }
-
-    document.getElementById('homeDueToday').textContent = dueToday;
-    document.getElementById('homeOverdue').textContent = overdue;
-    document.getElementById('homeStreak').textContent = total;
-    document.getElementById('homeFocusScore').textContent = todaySessions.length;
-    document.getElementById('homeProductivityScore').textContent = productivityScore + '%';
-}
 
     function changeAnalyticsRange(range) {
         currentAnalyticsRange = range;
@@ -2661,8 +2265,7 @@
         
         if (range === 'daily') {
             document.getElementById('dateSelector').classList.remove('hidden');
-            const today = new Date().toISOString().split('T')[0];
-            document.getElementById('analyticsDateInput').value = today;
+            document.getElementById('analyticsDateInput').value = todayStr();
         } else if (range === 'weekly') {
             document.getElementById('weekSelector').classList.remove('hidden');
             currentWeekOffset = 0;
@@ -2724,7 +2327,7 @@
             let range = currentAnalyticsRange;
             
             if (range === 'daily') {
-                const date = document.getElementById('analyticsDateInput').value || new Date().toISOString().split('T')[0];
+                const date = document.getElementById('analyticsDateInput').value || todayStr();
                 endpoint = `/analytics/daily/${date}`;
             } else if (range === 'weekly') {
                 endpoint = `/analytics/weekly?offset=${currentWeekOffset}`;
@@ -3136,57 +2739,9 @@
             document.getElementById('bestDay').textContent = '—';
         }
     }
-        async function addNote() {
-            const title = document.getElementById('noteTitle').value.trim();
-            const content = document.getElementById('noteContent').value.trim();
 
-            if (!title || !content) {
-                alert('Please enter both title and content');
-                return;
-            }
 
-            try {
-                const data = await apiCall('/notes', {
-                    method: 'POST',
-                    body: JSON.stringify({ title, content })
-                });
-
-                notes.unshift(data.note);
-                document.getElementById('noteTitle').value = '';
-                document.getElementById('noteContent').value = '';
-                renderNotes();
-            } catch (err) {
-                alert('Failed to add note: ' + err.message);
-            }
-        }
-
-        async function deleteNote(id) {
-            if (!confirm('Delete this note?')) return;
-
-            try {
-                await apiCall(`/notes/${id}`, { method: 'DELETE' });
-                notes = notes.filter(n => n._id !== id);
-                renderNotes();
-            } catch (err) {
-                alert('Failed to delete note: ' + err.message);
-            }
-        }
-
-        function renderNotes() {
-            const html = notes.length > 0 ? notes.map(note => `
-                <div class="card mb-20">
-                    <h3 style="font-size: 18px; font-weight: 600; margin-bottom: 10px; color: var(--text-primary);">${note.title}</h3>
-                    <p style="color: var(--text-secondary); margin-bottom: 15px; white-space: pre-wrap;">${note.content}</p>
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 12px; color: var(--text-muted);">${new Date(note.createdAt).toLocaleDateString()}</span>
-                        <button class="btn-danger btn btn-small" onclick="deleteNote('${note._id}')">Delete</button>
-                    </div>
-                </div>
-            `).join('') : '<div class="empty-state">No notes yet. Create one above!</div>';
-
-            document.getElementById('notesList').innerHTML = html;
-        }
-    updatePomodoroDisplay();
+    resetPomodoro();
     updateMonitorStatus();
 </script>
 </body>

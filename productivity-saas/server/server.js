@@ -19,6 +19,7 @@ app.use('/api/focus', require('./routes/focus'));
 app.use('/api/habits', require('./routes/habits'));
 app.use('/api/notes', noteRoutes);
 app.use('/api/distractions', require('./routes/distractions'));
+app.use('/api/analytics', require('./routes/review'));
 app.use('/api/analytics', require('./routes/analytics'));
 
 

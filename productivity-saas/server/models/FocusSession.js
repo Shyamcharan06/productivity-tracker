@@ -34,9 +34,16 @@ const focusSessionSchema = new mongoose.Schema({
   distractions: {
     type: Number,
     default: 0
+  },
+  // Optional: the task this session was spent on
+  task: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Task',
+    default: null
   }
 });
 
 focusSessionSchema.index({ user: 1, startedAt: -1 });
+focusSessionSchema.index({ user: 1, task: 1 });
 
 module.exports = mongoose.model('FocusSession', focusSessionSchema);
