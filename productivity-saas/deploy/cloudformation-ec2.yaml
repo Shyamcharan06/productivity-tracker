@@ -5,9 +5,6 @@ Parameters:
   RepoUrl:
     Type: String
     Default: https://github.com/Shyamcharan06/productivity-tracker
-  ClientUrl:
-    Type: String
-    Default: https://raw.githubusercontent.com/Shyamcharan06/productivity-tracker/main/productivity-saas/client/index.html
   InstanceType:
     Type: String
     Default: t3.micro
@@ -126,8 +123,29 @@ Resources:
           cd /opt/app-src/productivity-saas/server
           npm ci --omit=dev
 
-          # client: same-origin API
-          curl -fsSL ${ClientUrl} | sed "s#const API_URL = '[^']*';#const API_URL = '/api';#" > /usr/share/nginx/html/index.html
+          # Update script: pulls main, installs server deps, publishes the whole client
+          # (index.html plus js/, css/, icons/, manifest and service worker) with a
+          # same-origin API URL, and restarts the API. Runs once now; rerun it from
+          # Session Manager (sudo pt-update.sh) to deploy new commits.
+          cat > /usr/local/bin/pt-update.sh <<'EOF'
+          #!/bin/bash
+          set -euo pipefail
+          cd /opt/app-src
+          git fetch --depth 1 origin main
+          git reset --hard origin/main
+          cd productivity-saas/server
+          npm ci --omit=dev
+          rm -rf /usr/share/nginx/html.new
+          cp -r /opt/app-src/productivity-saas/client /usr/share/nginx/html.new
+          sed -i "s#const API_URL = '[^']*';#const API_URL = '/api';#" /usr/share/nginx/html.new/index.html
+          grep -q "const API_URL = '/api';" /usr/share/nginx/html.new/index.html
+          rm -rf /usr/share/nginx/html.old
+          mv /usr/share/nginx/html /usr/share/nginx/html.old
+          mv /usr/share/nginx/html.new /usr/share/nginx/html
+          if systemctl is-enabled pt-api >/dev/null 2>&1; then systemctl restart pt-api; fi
+          EOF
+          chmod +x /usr/local/bin/pt-update.sh
+          /usr/local/bin/pt-update.sh
 
           cat > /etc/nginx/nginx.conf <<'EOF'
           user nginx;

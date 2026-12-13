@@ -145,6 +145,27 @@ Console route (what was used):
 2. Keep the default parameters (or change AlertEmail), acknowledge IAM, submit.
 3. Confirm the SNS subscription email.
 
+Deploying new code to the running instance (no stack update needed):
+
+The client is now several files (index.html plus js/, css/, icons/, manifest.webmanifest and sw.js), so the whole client folder is published, not just index.html. Instances created from the current template have `/usr/local/bin/pt-update.sh`, which pulls main, runs `npm ci`, publishes the client with `API_URL` set to `/api`, and restarts the API. Open EC2 > the instance > Connect > Session Manager and run:
+
+```bash
+sudo pt-update.sh
+```
+
+On the instance created from the older template (before this script existed), run this once instead. It does the same thing:
+
+```bash
+sudo bash -c 'set -e; cd /opt/app-src && git fetch --depth 1 origin main && git reset --hard origin/main \
+  && cd productivity-saas/server && npm ci --omit=dev \
+  && rm -rf /usr/share/nginx/html.new && cp -r /opt/app-src/productivity-saas/client /usr/share/nginx/html.new \
+  && sed -i "s#const API_URL = '"'"'[^'"'"']*'"'"';#const API_URL = '"'"'/api'"'"';#" /usr/share/nginx/html.new/index.html \
+  && rm -rf /usr/share/nginx/html.old && mv /usr/share/nginx/html /usr/share/nginx/html.old \
+  && mv /usr/share/nginx/html.new /usr/share/nginx/html && systemctl restart pt-api && echo DEPLOYED'
+```
+
+Then check http://3.7.158.104/js/core.js returns JavaScript (not the HTML page) and http://3.7.158.104/api/analytics/review returns 401 (not 404).
+
 Prerequisites (one time):
 - SSM Parameter Store SecureStrings /productivity-tracker/MONGODB_URI and /productivity-tracker/JWT_SECRET.
 - MongoDB Atlas Network Access allowing the Elastic IP 3.7.158.104/32, and the cluster not paused.
