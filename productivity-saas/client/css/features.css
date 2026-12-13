@@ -68,6 +68,14 @@ kbd {
 .see-all { display: inline-block; margin-top: 12px; color: var(--accent); font-size: 14px; text-decoration: none; }
 .see-all:hover { text-decoration: underline; }
 
+/* ---------- Sign-in status ---------- */
+
+.info-message {
+    padding: 12px; border-radius: 12px; margin-bottom: 20px; font-size: 14px; line-height: 1.5;
+    background: rgba(99, 102, 241, 0.15); color: var(--text-secondary); border: 1px solid var(--border);
+}
+.auth-card .btn:disabled { opacity: 0.7; cursor: progress; }
+
 /* ---------- Toasts ---------- */
 
 .toast-stack {

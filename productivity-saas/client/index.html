@@ -1286,11 +1286,11 @@
         <form id="loginForm">
             <div class="form-group">
                 <label class="label">Email</label>
-                <input type="email" class="input" id="loginEmail" required>
+                <input type="email" class="input" id="loginEmail" autocomplete="email" required>
             </div>
             <div class="form-group">
                 <label class="label">Password</label>
-                <input type="password" class="input" id="loginPassword" required>
+                <input type="password" class="input" id="loginPassword" autocomplete="current-password" required>
             </div>
             <button type="submit" class="btn btn-full">Sign In</button>
         </form>
@@ -1298,15 +1298,15 @@
         <form id="registerForm" class="hidden">
             <div class="form-group">
                 <label class="label">Name</label>
-                <input type="text" class="input" id="registerName" required>
+                <input type="text" class="input" id="registerName" autocomplete="name" required>
             </div>
             <div class="form-group">
                 <label class="label">Email</label>
-                <input type="email" class="input" id="registerEmail" required>
+                <input type="email" class="input" id="registerEmail" autocomplete="email" required>
             </div>
             <div class="form-group">
                 <label class="label">Password</label>
-                <input type="password" class="input" id="registerPassword" required>
+                <input type="password" class="input" id="registerPassword" autocomplete="new-password" minlength="6" required placeholder="At least 6 characters">
             </div>
             <button type="submit" class="btn btn-full">Create Account</button>
         </form>
@@ -1832,6 +1832,7 @@
 
     document.getElementById('authToggle').addEventListener('click', (e) => {
         e.preventDefault();
+        clearAuthMessage();
         const loginForm = document.getElementById('loginForm');
         const registerForm = document.getElementById('registerForm');
         
@@ -1850,57 +1851,104 @@
         }
     });
 
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = document.getElementById('loginEmail').value;
-        const password = document.getElementById('loginPassword').value;
+    // Wake the API as soon as the sign-in page opens. Render's free tier
+    // sleeps after ~15 idle minutes and the first request can take up to a
+    // minute; starting now means it is usually awake by the time the user
+    // has typed their details.
+    let apiWarm = false;
+    fetch(`${API_URL}/health`).then(r => { apiWarm = r.ok; }).catch(() => {});
+
+    function showAuthInfo(msg) {
+        const msgDiv = document.getElementById('authMessage');
+        msgDiv.className = 'info-message';
+        msgDiv.textContent = msg;
+    }
+
+    function clearAuthMessage() {
+        const msgDiv = document.getElementById('authMessage');
+        msgDiv.className = '';
+        msgDiv.textContent = '';
+    }
+
+    // Turn the API's error response into a readable message
+    function authErrorMessage(data, fallback) {
+        if (data && data.error) return data.error;
+        if (data && Array.isArray(data.errors) && data.errors.length) {
+            const byField = {
+                email: 'Please enter a valid email address.',
+                password: 'Password must be at least 6 characters.',
+                name: 'Please enter your name.'
+            };
+            const msgs = [...new Set(data.errors.map(e => byField[e.path || e.param] || e.msg))];
+            return msgs.join(' ');
+        }
+        return fallback;
+    }
+
+    async function submitAuth(form, path, payload, busyLabel, fallbackError) {
+        const button = form.querySelector('button[type=submit]');
+        if (button.disabled) return; // ignore double clicks while a request is running
+        const idleLabel = button.textContent;
+        button.disabled = true;
+        button.textContent = busyLabel;
+        clearAuthMessage();
+
+        // If the server is asleep, say so instead of looking frozen
+        const slowTimer = setTimeout(() => {
+            showAuthInfo('Waking up the server. On the free hosting tier this can take up to a minute, please wait…');
+        }, apiWarm ? 6000 : 2500);
+
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), 90000);
 
         try {
-            const res = await fetch(`${API_URL}/auth/login`, {
+            const res = await fetch(`${API_URL}${path}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify(payload),
+                signal: controller.signal
             });
+            let data = null;
+            try { data = await res.json(); } catch (_) { /* e.g. an HTML 502 page while the server restarts */ }
 
-            const data = await res.json();
-
-            if (res.ok) {
+            if (res.ok && data && data.token) {
+                apiWarm = true;
+                clearAuthMessage();
                 token = data.token;
                 localStorage.setItem('token', token);
-                loadUser();
+                await loadUser();
+            } else if (res.status >= 500 && !data) {
+                showAuthError('The server is starting up. Please try again in a few seconds.');
             } else {
-                showAuthError(data.error || 'Login failed');
+                showAuthError(authErrorMessage(data, fallbackError));
             }
         } catch (err) {
-            showAuthError('Network error. Check if server is running.');
+            showAuthError(err.name === 'AbortError'
+                ? 'The server took too long to respond. Please try again.'
+                : 'Could not reach the server. Check your internet connection and try again.');
+        } finally {
+            clearTimeout(slowTimer);
+            clearTimeout(abortTimer);
+            button.disabled = false;
+            button.textContent = idleLabel;
         }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitAuth(e.currentTarget, '/auth/login', {
+            email: document.getElementById('loginEmail').value.trim(),
+            password: document.getElementById('loginPassword').value
+        }, 'Signing in…', 'Login failed. Please try again.');
     });
 
-    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+    document.getElementById('registerForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        const name = document.getElementById('registerName').value;
-        const email = document.getElementById('registerEmail').value;
-        const password = document.getElementById('registerPassword').value;
-
-        try {
-            const res = await fetch(`${API_URL}/auth/register`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, email, password })
-            });
-
-            const data = await res.json();
-
-            if (res.ok) {
-                token = data.token;
-                localStorage.setItem('token', token);
-                loadUser();
-            } else {
-                showAuthError(data.error || 'Registration failed');
-            }
-        } catch (err) {
-            showAuthError('Network error. Check if server is running.');
-        }
+        submitAuth(e.currentTarget, '/auth/register', {
+            name: document.getElementById('registerName').value.trim(),
+            email: document.getElementById('registerEmail').value.trim(),
+            password: document.getElementById('registerPassword').value
+        }, 'Creating account…', 'Could not create the account. Please try again.');
     });
 
     async function loadUser() {
