@@ -37,14 +37,23 @@ app.use((err, req, res, next) => {
 // MongoDB connection
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/productivity-tracker';
 
-mongoose.connect(MONGODB_URI)
-.then(() => {
-  console.log('✅ MongoDB connected successfully');
-  console.log('📊 Database:', mongoose.connection.name);
-})
-.catch(err => {
-  console.error('❌ MongoDB connection error:', err.message);
-});
+// Mongoose does not retry a failed *initial* connection, so a database that
+// is briefly unreachable at startup (cold start, IP allowlist change, Atlas
+// maintenance) would leave the server running but unable to query until it
+// is restarted. Keep retrying with backoff instead.
+async function connectWithRetry(attempt = 1) {
+  try {
+    await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    console.log('✅ MongoDB connected successfully');
+    console.log('📊 Database:', mongoose.connection.name);
+  } catch (err) {
+    const delay = Math.min(60000, 2000 * 2 ** (attempt - 1));
+    console.error(`❌ MongoDB connection error (attempt ${attempt}): ${err.message}. Retrying in ${delay / 1000}s`);
+    setTimeout(() => connectWithRetry(attempt + 1), delay);
+  }
+}
+
+connectWithRetry();
 
 // Start server
 const PORT = process.env.PORT || 5000;
