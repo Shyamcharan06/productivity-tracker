@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const Distraction = require('../models/Distraction');
-const DailyStats = require('../models/DailyStats');
 const auth = require('../middleware/auth');
 
 // Get all distractions for logged-in user

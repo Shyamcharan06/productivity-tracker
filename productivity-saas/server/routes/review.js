@@ -30,8 +30,8 @@ function pctChange(now, before) {
 router.get('/score-breakdown', auth, async (req, res) => {
   try {
     const [focus, productivity] = await Promise.all([
-      req.user.calculateFocusBreakdown(),
-      req.user.calculateProductivityBreakdown(localToday(req))
+      req.user.calculateFocusBreakdown(localToday(req), tzOffset(req)),
+      req.user.calculateProductivityBreakdown(localToday(req), tzOffset(req))
     ]);
     res.json({ focus, productivity });
   } catch (error) {

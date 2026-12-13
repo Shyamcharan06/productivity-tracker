@@ -1986,8 +1986,16 @@
         token = null;
         currentUser = null;
         tasks = []; habits = []; focusSessions = []; notes = [];
+        // Back to a clean sign-in form (never leave the last user's details typed in)
+        document.getElementById('loginForm').reset();
+        document.getElementById('registerForm').reset();
+        if (document.getElementById('loginForm').classList.contains('hidden')) {
+            document.getElementById('authToggle').click();
+        }
+        clearAuthMessage();
         document.getElementById('authSection').classList.remove('hidden');
         document.getElementById('appSection').classList.add('hidden');
+        document.title = 'Productivity Tracker';
     }
 
     function showAuthError(msg) {
@@ -2271,7 +2279,7 @@
                 <div class="distraction-info">
                     <div class="distraction-reason">
                         <span class="distraction-badge badge-${d.type}">${d.type}</span>
-                        ${d.reason || 'No reason'}
+                        ${esc(d.reason || 'No reason')}
                     </div>
                     <div class="distraction-type">
                         ${new Date(d.createdAt).toLocaleTimeString()}
@@ -2404,13 +2412,13 @@
             }
         }
         
-        const hasData = data && data.length >= 2 && !data.every(v => v === 0);
+        const hasData = data && data.length >= 1 && !data.every(v => v === 0);
         
         if (!hasData) {
             const parentDiv = canvas.parentElement.parentElement;
             const messageDiv = parentDiv.querySelector('.chart-empty-state') || document.createElement('div');
             messageDiv.className = 'chart-empty-state';
-            messageDiv.textContent = 'Start using the app to see analytics 📈';
+            messageDiv.textContent = 'No data for this period yet 📈';
             
             if (!parentDiv.querySelector('.chart-empty-state')) {
                 canvas.parentElement.insertAdjacentElement('afterend', messageDiv);
@@ -2530,55 +2538,17 @@
         let minutesData = [];
         let distractionsData = [];
         
-        if (range === 'weekly') {
-            const dailyStats = data.daily || [];
-            
-            if (dailyStats.length === 0) {
-                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                const today = new Date().getDay();
-                for (let i = 0; i <= today; i++) {
-                    labels.push(days[i]);
-                    focusData.push(0);
-                    productivityData.push(0);
-                    minutesData.push(0);
-                    distractionsData.push(0);
-                }
-            } else {
-                dailyStats.forEach(day => {
-                    const date = new Date(day.date);
-                    labels.push(date.toLocaleDateString('en-US', { weekday: 'short' }));
-                    focusData.push(day.focusScore || 0);
-                    productivityData.push(day.productivityScore || 0);
-                    minutesData.push(day.focusMinutes || 0);
-                    distractionsData.push(day.distractions || 0);
-                });
-            }
-        } else {
-            const dailyStats = data.daily || [];
-            
-            if (dailyStats.length === 0) {
-                const now = new Date();
-                const today = now.getDate();
-                
-                for (let i = 1; i <= today; i++) {
-                    labels.push(i);
-                    focusData.push(0);
-                    productivityData.push(0);
-                    minutesData.push(0);
-                    distractionsData.push(0);
-                }
-            } else {
-                dailyStats.forEach(day => {
-                    const date = new Date(day.date);
-                    labels.push(date.getDate());
-                    focusData.push(day.focusScore || 0);
-                    productivityData.push(day.productivityScore || 0);
-                    minutesData.push(day.focusMinutes || 0);
-                    distractionsData.push(day.distractions || 0);
-                });
-            }
-        }
-        
+        (data.daily || []).forEach(day => {
+            const d = new Date(day.date + 'T00:00:00');
+            labels.push(range === 'weekly'
+                ? d.toLocaleDateString('en-US', { weekday: 'short' })
+                : d.getDate());
+            focusData.push(day.focusScore || 0);
+            productivityData.push(day.productivityScore || 0);
+            minutesData.push(day.focusMinutes || 0);
+            distractionsData.push(day.distractions || 0);
+        });
+
         focusScoreChart = createChart('focusScoreChart', labels, focusData, 'Focus Score', focusScoreChart);
         productivityScoreChart = createChart('productivityScoreChart', labels, productivityData, 'Productivity Score', productivityScoreChart);
         focusMinutesChart = createChart('focusMinutesChart', labels, minutesData, 'Focus Minutes', focusMinutesChart);
@@ -2602,10 +2572,7 @@
     
     const statsMap = {};
     dailyStats.forEach(stat => {
-        // FIX: Use local date instead of ISO date
-        const date = new Date(stat.date);
-        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        statsMap[dateStr] = stat;
+        statsMap[stat.date] = stat;
     });
     
     if (range === 'weekly') {
@@ -2710,7 +2677,7 @@
 }
 
     function showHeatmapTooltip(event, cell) {
-        const date = new Date(cell.dataset.date);
+        const date = new Date(cell.dataset.date + 'T00:00:00');
         const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         
         const tooltip = document.createElement('div');
@@ -2765,19 +2732,23 @@
         document.getElementById('analyticsCompleted').textContent = completed;
         
         if (dailyStats.length > 0) {
-            const avgFocus = Math.round(dailyStats.reduce((sum, d) => sum + (d.focusScore || 0), 0) / dailyStats.length);
+            const focusDays = dailyStats.filter(d => d.sessions > 0);
+            const avgFocus = focusDays.length
+                ? Math.round(focusDays.reduce((sum, d) => sum + (d.focusScore || 0), 0) / focusDays.length)
+                : 0;
             const totalMinutes = dailyStats.reduce((sum, d) => sum + (d.focusMinutes || 0), 0);
-            
+
+            // Best day = highest productivity score (ties go to more focus minutes)
             const bestDayData = dailyStats.reduce((best, day) => {
-                return (day.focusScore || 0) > (best.focusScore || 0) ? day : best;
-            }, {});
-            
-            const bestDayStr = bestDayData.date 
-                ? new Date(bestDayData.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                if (!best) return day.productivityScore > 0 ? day : null;
+                return day.productivityScore > best.productivityScore ||
+                    (day.productivityScore === best.productivityScore && day.focusMinutes > best.focusMinutes) ? day : best;
+            }, null);
+
+            const bestDayStr = bestDayData
+                ? new Date(bestDayData.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
                 : '—';
-            
-            const avgProductivity = Math.round(dailyStats.reduce((sum, d) => sum + (d.productivityScore || 0), 0) / dailyStats.length);
-            
+
             document.getElementById('avgFocusScore').textContent = avgFocus + '%';
             document.getElementById('totalFocusMinutes').textContent = totalMinutes;
             document.getElementById('bestDay').textContent = bestDayStr;

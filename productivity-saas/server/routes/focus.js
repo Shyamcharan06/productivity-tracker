@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const FocusSession = require('../models/FocusSession');
-const DailyStats = require('../models/DailyStats');
 const auth = require('../middleware/auth');
 
 // Get all focus sessions
@@ -24,8 +23,6 @@ router.get('/', auth, async (req, res) => {
 // POST /api/focus
 router.post('/', auth, async (req, res) => {
   try {
-    const DailyStats = require('../models/DailyStats');
-    
     const { startedAt, completedAt, duration, plannedDuration, interrupted, distractions, notes } = req.body;
     let task = null;
     if (req.body.task) {
@@ -42,20 +39,9 @@ router.post('/', auth, async (req, res) => {
     
     await session.save();
     
-    // Update daily stats
-    const stats = await DailyStats.getTodayStats(req.user._id);
-    stats.sessions += 1;
-    stats.focusMinutes += Math.floor(session.duration / 60);
-    stats.distractions += (session.distractions || 0);
-    
-    // Calculate and save scores
-    const focusScore = await req.user.calculateFocusScore();
-    const productivityScore = await req.user.calculateProductivityScore(require('../utils/localDate').localToday(req));
-    stats.focusScore = focusScore;
-    stats.productivityScore = productivityScore;
-    
-    await stats.save();
-    
+    const { localToday, tzOffset } = require('../utils/localDate');
+    const focusScore = await req.user.calculateFocusScore(localToday(req), tzOffset(req));
+
     res.status(201).json({ session, focusScore });
   } catch (error) {
     res.status(500).json({ error: error.message });

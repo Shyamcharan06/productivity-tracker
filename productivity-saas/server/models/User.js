@@ -97,9 +97,11 @@ userSchema.methods.getWeekNumber = function(date) {
 // Each score is returned with the parts that produced it, so the UI can
 // explain *why* a score is what it is instead of showing a bare number.
 
-userSchema.methods.calculateFocusBreakdown = async function() {
-  const dayStart = new Date();
-  dayStart.setHours(0, 0, 0, 0);
+// localToday / offset come from the client (see utils/localDate.js) so that
+// "today" and "this week" follow the user's timezone, not the server's.
+userSchema.methods.calculateFocusBreakdown = async function(localToday, offset = 0) {
+  const { localMidnightUTC } = require('../utils/localDate');
+  const dayStart = localToday ? localMidnightUTC(localToday, offset) : new Date(new Date().setHours(0, 0, 0, 0));
 
   const FocusSession = require('./FocusSession');
   const sessions = await FocusSession.find({
@@ -133,21 +135,22 @@ userSchema.methods.calculateFocusBreakdown = async function() {
   return { score: Math.max(0, Math.min(100, Math.round(raw))), parts };
 };
 
-userSchema.methods.calculateFocusScore = async function() {
-  return (await this.calculateFocusBreakdown()).score;
+userSchema.methods.calculateFocusScore = async function(localToday, offset) {
+  return (await this.calculateFocusBreakdown(localToday, offset)).score;
 };
 
 /**
  * @param {string} [localToday] the user's local date 'YYYY-MM-DD', used to
  *   count habit check-ins in the user's own week
  */
-userSchema.methods.calculateProductivityBreakdown = async function(localToday) {
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-  weekStart.setHours(0, 0, 0, 0);
-
+userSchema.methods.calculateProductivityBreakdown = async function(localToday, offset = 0) {
   const Task = require('./Task');
   const Habit = require('./Habit');
+  const { localMidnightUTC } = require('../utils/localDate');
+  const today = localToday || new Date().toISOString().slice(0, 10);
+  const localWeekStart = Habit.weekStart(today);
+  const weekStart = localMidnightUTC(localWeekStart, offset);
+
   const FocusSession = require('./FocusSession');
   const Distraction = require('./Distraction');
 
@@ -171,8 +174,6 @@ userSchema.methods.calculateProductivityBreakdown = async function(localToday) {
   const focusScore = clamp(focusMinutes / 300);
 
   // Each habit contributes its progress toward its own weekly target
-  const today = localToday || new Date().toISOString().slice(0, 10);
-  const localWeekStart = Habit.weekStart(today);
   const habitProgress = habits.map(h => {
     const done = (h.completions || []).filter(d => d >= localWeekStart && d <= today).length;
     return Math.min(1, done / (h.targetPerWeek || 7));
@@ -193,8 +194,8 @@ userSchema.methods.calculateProductivityBreakdown = async function(localToday) {
   return { score: Math.round(Math.max(0, Math.min(100, raw))), parts };
 };
 
-userSchema.methods.calculateProductivityScore = async function(localToday) {
-  return (await this.calculateProductivityBreakdown(localToday)).score;
+userSchema.methods.calculateProductivityScore = async function(localToday, offset) {
+  return (await this.calculateProductivityBreakdown(localToday, offset)).score;
 };
 
 module.exports = mongoose.model('User', userSchema);

@@ -20,9 +20,8 @@ const auth = async function(req, res, next) {
       return res.status(401).json({ error: 'User not found' });
     }
 
-    // ADD THIS LINE - Auto-reset scores
     user.checkAndResetScores();
-    await user.save();
+    if (user.isModified()) await user.save();
 
     req.user = user;
     req.token = token;

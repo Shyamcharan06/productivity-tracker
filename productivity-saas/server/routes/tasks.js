@@ -69,8 +69,6 @@ router.post('/', auth, async (req, res) => {
 // Update task
 router.patch('/:id', auth, async (req, res) => {
   try {
-    const DailyStats = require('../models/DailyStats');
-
     const task = await Task.findOne({
       _id: req.params.id,
       user: req.user._id
@@ -96,12 +94,6 @@ router.patch('/:id', auth, async (req, res) => {
       // Recurring tasks spawn their next occurrence when completed
       nextTask = task.nextOccurrence();
       if (nextTask) await nextTask.save();
-
-      const stats = await DailyStats.getTodayStats(req.user._id);
-      stats.tasksCompleted += 1;
-      stats.focusScore = await req.user.calculateFocusScore();
-      stats.productivityScore = await req.user.calculateProductivityScore(localToday(req));
-      await stats.save();
     }
 
     res.json({ task, nextTask });

@@ -4,20 +4,6 @@ const Habit = require('../models/Habit');
 const auth = require('../middleware/auth');
 const { localToday } = require('../utils/localDate');
 
-// Keep the per-day stats counter in step when today's check-in changes
-async function bumpTodayStats(req, delta) {
-  try {
-    const DailyStats = require('../models/DailyStats');
-    const stats = await DailyStats.getTodayStats(req.user._id);
-    stats.habitsCompleted = Math.max(0, stats.habitsCompleted + delta);
-    stats.focusScore = await req.user.calculateFocusScore();
-    stats.productivityScore = await req.user.calculateProductivityScore(localToday(req));
-    await stats.save();
-  } catch (err) {
-    console.log('DailyStats update skipped:', err.message);
-  }
-}
-
 // Get all habits for logged-in user
 router.get('/', auth, async (req, res) => {
   try {
@@ -100,7 +86,6 @@ router.post('/:id/toggle', auth, async (req, res) => {
     const done = habit.toggleDate(date, today);
     await habit.save();
 
-    if (date === today) await bumpTodayStats(req, done ? 1 : -1);
 
     res.json({ habit, done });
   } catch (error) {
@@ -121,7 +106,6 @@ router.patch('/:id/complete', auth, async (req, res) => {
     }
     habit.toggleDate(today, today);
     await habit.save();
-    await bumpTodayStats(req, 1);
 
     res.json({ habit });
   } catch (error) {
