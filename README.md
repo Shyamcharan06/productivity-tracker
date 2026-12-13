@@ -1,6 +1,6 @@
 # Productivity Tracker
 
-A full-stack productivity management app that combines task tracking, habit building, focus sessions, and analytics into one platform — with custom-built scoring algorithms to measure real productivity and focus over time.
+A full-stack productivity management app that combines a daily plan-vs-actual log, task tracking, habit building and focus sessions into one platform — with custom-built scoring algorithms to measure real productivity and focus over time.
 
 🔗 **Live Demo:** [shyam-productivity-tracker.netlify.app](https://shyam-productivity-tracker.netlify.app/) *(hosted on free tier — first load may take ~30s to wake the server)*
 
@@ -8,7 +8,11 @@ A full-stack productivity management app that combines task tracking, habit buil
 
 ## Features
 
-- **Dashboard**: a greeting with what's left today, today's tasks and habits at a glance, and the two headline scores. Click a score to see exactly how it was calculated and where the most points are available
+- **Today**: one page for the day
+  - **Daily log**: plan the day, then mark each item done, partly done or not done. "Actually did" fills itself in from completed tasks, habit check-ins and focus time; add anything unplanned and a short reflection
+  - **Follow-through score**: the share of your plan you kept (partly done counts as half), with a 14-day history strip. Step back through past days, or plan tomorrow
+  - Plan items can be linked to tasks: ticking one completes the task, and completing the task ticks the plan item
+  - Tasks due today that aren't in the plan, habit check-ins, and the focus and productivity scores. Click a score to see how it was calculated
 - **Task Management**
   - List view grouped into Overdue / Today / Upcoming, or a **Kanban board** with drag-and-drop between To do, In progress and Done
   - Subtasks with progress bars, tags, time estimates, optional due times, and **recurring tasks** (daily / weekly / monthly) that schedule their next occurrence when completed
@@ -23,13 +27,11 @@ A full-stack productivity management app that combines task tracking, habit buil
   - Real pause/resume, stop-and-save, presets, short/long breaks, and a progress ring
   - Timestamp-based, so it stays accurate in background tabs; countdown shown in the tab title
   - Browser notification and optional sound when a session ends
-- **Weekly Review**: week-over-week comparison of focus time, tasks, habits and distractions; focus by day and by hour of day; where your time went per task; top distraction reasons; auto-generated plain-English insights; one-click copyable summary
+- **Insights** (weekly review): week-over-week comparison of focus time, tasks, habit consistency and plan follow-through; focus by day and by hour of day; where your time went per task; top distraction reasons; auto-generated plain-English insights; one-click copyable summary
 - **Distraction Tracking**: automatic tab-switch detection during focus sessions, plus manual logging
-- **Analytics Dashboard**: daily, weekly and monthly views with Chart.js trend graphs and a GitHub-style consistency heatmap
 - **Notes**: Markdown notes with checklists you can tick in place, pinning, editing (write/preview), and search with highlighting
-- **Calendar View**: tasks, habit check-ins and focus time by date
 - **Quality of life**
-  - Keyboard shortcuts (press `?`): `1`–`8` switch pages, `N` new task, `/` search, `Space` start/pause timer, `B` board view, `T` theme
+  - Keyboard shortcuts (press `?`): `1`–`6` switch pages, `N` new task, `/` search, `Space` start/pause timer, `B` board view, `T` theme
   - Toast notifications, loading states (including a notice while the free-tier server wakes up), and helpful empty states
   - Responsive layout with a bottom tab bar on mobile
   - Installable as an app (PWA) with an offline-capable shell
@@ -48,7 +50,6 @@ A full-stack productivity management app that combines task tracking, habit buil
 **Frontend**
 - Vanilla JavaScript (no framework)
 - HTML5 / CSS3
-- Chart.js for data visualization
 
 **Deployment**
 - Backend: [Render](https://render.com)
@@ -68,12 +69,18 @@ The app calculates two core metrics using normalized, weighted formulas:
 productivityScore = (0.4 × taskScore + 0.3 × focusTimeScore + 0.2 × habitScore + 0.1 × distractionScore) × 100
 ```
 
-**Focus Score**
+**Focus Score** (today)
 ```
-focusScore = (0.6 × avgDistractionScore + 0.4 × sessionCompletionRate) × 100
+focusScore = 50 + min(30, focusMinutes / 120 × 30) + 10 × finishedSessions / sessions
+             − 2 × distractions − 5 × interruptedSessions − 3 × sessionsUnder5Min
 ```
 
-Both scores are clamped between 0–100, with proper handling for new users (no data = 0%, not a misleading default value), division-by-zero cases, and NaN propagation.
+**Follow-through** (per day)
+```
+followThrough = (done + 0.5 × partlyDone) / plannedItems × 100
+```
+
+All scores are clamped to 0–100 and computed in the user's own timezone. Each score card shows its breakdown.
 
 ---
 
@@ -82,15 +89,15 @@ Both scores are clamped between 0–100, with proper handling for new users (no 
 ```
 productivity-saas/
 ├── server/
-│   ├── models/        # Mongoose schemas (User, Task, Habit, FocusSession, Distraction, DailyStats, Note)
+│   ├── models/        # Mongoose schemas (User, Task, Habit, FocusSession, Distraction, DailyLog, Note)
 │   ├── routes/         # Express route handlers
 │   ├── middleware/     # JWT auth middleware
 │   ├── utils/          # Timezone helpers (the client sends its local date)
 │   ├── server.js
 │   └── .env
 └── client/
-    ├── index.html       # App shell, base styles, auth, analytics & calendar
-    ├── js/              # Feature modules: core, tasks, habits, focus, home, review, notes
+    ├── index.html       # App shell, base styles, auth, distractions
+    ├── js/              # Feature modules: core, today, tasks, habits, focus, home, review, notes
     ├── css/features.css # Styles for the feature modules and mobile layout
     ├── icons/           # App icons
     ├── manifest.webmanifest

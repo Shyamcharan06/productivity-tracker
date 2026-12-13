@@ -9,7 +9,6 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <audio id="pomodoroAlarm" preload="auto">
         <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" type="audio/ogg">
     </audio>
@@ -1323,8 +1322,8 @@
     <div class="app-container">
         <nav class="sidebar">
             <a href="#" class="sidebar-item active" data-page="home">
-                <span class="sidebar-icon">🏠</span>
-                <span class="sidebar-label">Home</span>
+                <span class="sidebar-icon">☀️</span>
+                <span class="sidebar-label">Today</span>
             </a>
             <a href="#" class="sidebar-item" data-page="tasks">
                 <span class="sidebar-icon">✅</span>
@@ -1334,18 +1333,6 @@
                 <span class="sidebar-icon">🔁</span>
                 <span class="sidebar-label">Habits</span>
             </a>
-            <a href="#" class="sidebar-item" data-page="review">
-                <span class="sidebar-icon">🗓️</span>
-                <span class="sidebar-label">Weekly Review</span>
-            </a>
-            <a href="#" class="sidebar-item" data-page="analytics">
-                <span class="sidebar-icon">📊</span>
-                <span class="sidebar-label">Analytics</span>
-            </a>
-            <a href="#" class="sidebar-item" data-page="calendar">
-                <span class="sidebar-icon">📅</span>
-                <span class="sidebar-label">Calendar</span>
-            </a>
             <a href="#" class="sidebar-item" data-page="pomodoro">
                 <span class="sidebar-icon">⏳</span>
                 <span class="sidebar-label">Focus</span>
@@ -1353,6 +1340,10 @@
             <a href="#" class="sidebar-item" data-page="notes">
                 <span class="sidebar-icon">📝</span>
                 <span class="sidebar-label">Notes</span>
+            </a>
+            <a href="#" class="sidebar-item" data-page="review">
+                <span class="sidebar-icon">📊</span>
+                <span class="sidebar-label">Insights</span>
             </a>
         </nav>
 
@@ -1375,15 +1366,18 @@
                     <div>
                         <h2 id="homeGreeting">Hello</h2>
                         <p id="homeSummary"></p>
+                        <p class="home-focus-task" id="homeFocusTask"></p>
                     </div>
-                    <div class="quick-add">
-                        <input type="text" class="input" id="quickTaskInput" placeholder="Add a task for today…  try #tag !high"
-                               onkeydown="if(event.key==='Enter') quickAddTask()">
-                        <button class="btn" onclick="quickAddTask()">Add</button>
-                    </div>
+                    <button class="btn timer-pill" onclick="navigateTo('pomodoro'); if (!pomodoroInterval && !timerPaused) startPomodoro();">
+                        <span id="homeTimerDisplay">25:00</span><span id="homeTimerBtn">Start Focus Session</span>
+                    </button>
                 </div>
 
-                <div class="grid-4 mb-30">
+                <div class="grid-3 mb-30 home-stats">
+                    <button class="card stat-card stat-button" onclick="document.getElementById('dayLog').scrollIntoView({ behavior: 'smooth' })" title="Share of today's plan you kept">
+                        <div class="stat-value" id="homeFollowThrough">—</div>
+                        <div class="stat-label">Plan kept today</div>
+                    </button>
                     <button class="card stat-card stat-button" onclick="showScoreBreakdown('focus')" title="How is this calculated?">
                         <div class="stat-value" id="homeFocusScore">–</div>
                         <div class="stat-label">Focus score today <span class="why">why?</span></div>
@@ -1392,31 +1386,19 @@
                         <div class="stat-value" id="homeProductivityScore">–</div>
                         <div class="stat-label">Productivity this week <span class="why">why?</span></div>
                     </button>
-                    <div class="card stat-card">
-                        <div class="stat-value" id="homeFocusMinutes">0m</div>
-                        <div class="stat-label" id="homeSessions">0 sessions today</div>
-                    </div>
-                    <div class="card stat-card">
-                        <div class="stat-value" id="homeHabitsDone">0/0</div>
-                        <div class="stat-label">Habits done today</div>
-                    </div>
                 </div>
 
-                <div class="grid-3 home-grid">
-                    <div class="card">
-                        <h2 class="section-title">Today</h2>
-                        <div id="homeTodayTasks"></div>
-                    </div>
-                    <div class="card">
-                        <h2 class="section-title">Habits</h2>
-                        <div id="homeHabits" class="mini-habits"></div>
-                    </div>
-                    <div class="card home-timer">
-                        <h2 class="section-title">Focus Timer</h2>
-                        <p class="home-timer-display" id="homeTimerDisplay">25:00</p>
-                        <p class="home-focus-task" id="homeFocusTask"></p>
-                        <button class="btn" id="homeTimerBtn" onclick="navigateTo('pomodoro'); if (!pomodoroInterval) startPomodoro();">Start Focus Session</button>
-                        <a href="#" class="see-all" onclick="navigateTo('review'); return false;">See your weekly review →</a>
+                <div class="today-grid">
+                    <div class="card daylog-card" id="dayLog"></div>
+                    <div class="today-side">
+                        <div class="card">
+                            <h2 class="section-title section-title-row">Due today <button class="link-btn" onclick="openTaskModal()">+ Add</button></h2>
+                            <div id="homeTodayTasks"></div>
+                        </div>
+                        <div class="card">
+                            <h2 class="section-title">Habits</h2>
+                            <div id="homeHabits" class="mini-habits"></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1433,10 +1415,9 @@
                             <option value="high">High</option>
                         </select>
                         <input type="date" class="input" id="taskDate" aria-label="Due date">
-                        <input type="time" class="input" id="taskTime" aria-label="Due time (optional)">
                         <button class="btn" onclick="addTask()">Add Task</button>
                     </div>
-                    <button class="link-btn" onclick="openTaskModal()">+ More options (subtasks, estimate, repeat…)</button>
+                    <button class="link-btn" onclick="openTaskModal()">+ More options (time, subtasks, estimate, repeat…)</button>
                 </div>
 
                 <div class="task-toolbar mb-20">
@@ -1491,178 +1472,6 @@
                     <button class="btn btn-secondary" id="reviewNextBtn" onclick="changeReviewWeek(1)">Next →</button>
                 </div>
                 <div id="reviewBody"></div>
-            </div>
-
-            <!-- ANALYTICS PAGE -->
-            <div id="page-analytics" class="page-content hidden">
-                <div class="card mb-30">
-                    <div class="analytics-time-filter">
-                        <button class="filter-btn active" data-range="daily" onclick="changeAnalyticsRange('daily')">Daily</button>
-                        <button class="filter-btn" data-range="weekly" onclick="changeAnalyticsRange('weekly')">Weekly</button>
-                        <button class="filter-btn" data-range="monthly" onclick="changeAnalyticsRange('monthly')">Monthly</button>
-                    </div>
-                    
-                    <div id="dateSelector" class="date-selector hidden">
-                        <input type="date" class="input" id="analyticsDateInput" onchange="loadAnalyticsData()">
-                    </div>
-                    
-                    <div id="weekSelector" class="date-selector hidden">
-                        <button class="btn btn-secondary" onclick="changeWeek(-1)">← Previous Week</button>
-                        <span id="weekDisplay" style="margin: 0 20px; color: var(--text-primary);"></span>
-                        <button class="btn btn-secondary" onclick="changeWeek(1)">Next Week →</button>
-                    </div>
-                    
-                    <div id="monthSelector" class="date-selector hidden">
-                        <button class="btn btn-secondary" onclick="changeMonth(-1)">← Previous Month</button>
-                        <span id="monthDisplay" style="margin: 0 20px; color: var(--text-primary);"></span>
-                        <button class="btn btn-secondary" onclick="changeMonth(1)">Next Month →</button>
-                    </div>
-                </div>
-
-                <div class="card mb-30 analytics-summary1">
-                    <div class="grid-3">
-                        <div class="insight-card">
-                            <div class="insight-icon">📊</div>
-                            <div class="insight-content">
-                                <h3 id="avgFocusScore">0%</h3>
-                                <p>Avg Focus Score</p>
-                            </div>
-                        </div>
-                        <div class="insight-card">
-                            <div class="insight-icon">⏱️</div>
-                            <div class="insight-content">
-                                <h3 id="totalFocusMinutes">0</h3>
-                                <p>Total Focus Minutes</p>
-                            </div>
-                        </div>
-                        <div class="insight-card">
-                            <div class="insight-icon">🏆</div>
-                            <div class="insight-content">
-                                <h3 id="bestDay">—</h3>
-                                <p>Best Day</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid-2 mb-30">
-                    <div class="card score-card">
-                        <div class="score-circle">
-                            <span class="score-value" id="productivityScoreValue">0%</span>
-                        </div>
-                        <div class="score-title">Productivity Score</div>
-                        <button class="link-btn" onclick="showScoreBreakdown('productivity')">How is this calculated?</button>
-                    </div>
-                    <div class="card score-card">
-                        <div class="score-circle">
-                            <span class="score-value" id="focusScoreValue">0%</span>
-                        </div>
-                        <div class="score-title">Focus Score</div>
-                        <button class="link-btn" onclick="showScoreBreakdown('focus')">How is this calculated?</button>
-                    </div>
-                </div>
-
-                <div class="grid-2 mb-30 chart-container">
-                    <div class="card">
-                        <h3 class="chart-title">Focus Score Trend</h3>
-                        <div style="position: relative; height: 350px;">
-                            <canvas id="focusScoreChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="card">
-                        <h3 class="chart-title">Productivity Score Trend</h3>
-                        <div style="position: relative; height: 350px;">
-                            <canvas id="productivityScoreChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid-2 mb-30 chart-container">
-                    <div class="card">
-                        <h3 class="chart-title">Focus Minutes Trend</h3>
-                        <div style="position: relative; height: 350px;">
-                            <canvas id="focusMinutesChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="card">
-                        <h3 class="chart-title">Distractions Trend</h3>
-                        <div style="position: relative; height: 350px;">
-                            <canvas id="distractionsChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid-2 mb-30">
-                    <div class="card stat-card">
-                        <div class="stat-value" id="analyticsSessions">0</div>
-                        <div class="stat-label">Total Sessions</div>
-                    </div>
-                    <div class="card stat-card">
-                        <div class="stat-value" id="analyticsMinutes">0</div>
-                        <div class="stat-label">Focus Minutes</div>
-                    </div>
-                </div>
-
-                <div class="grid-3 mb-30 task-stats-bar">
-                    <div class="card insight-card">
-                        <div class="insight-icon">⚠️</div>
-                        <div class="insight-content">
-                            <h3 id="analyticsOverdue">0</h3>
-                            <p>Overdue Tasks</p>
-                        </div>
-                    </div>
-                    <div class="card insight-card">
-                        <div class="insight-icon">⏳</div>
-                        <div class="insight-content">
-                            <h3 id="analyticsPending">0</h3>
-                            <p>Pending Tasks</p>
-                        </div>
-                    </div>
-                    <div class="card insight-card">
-                        <div class="insight-icon">✅</div>
-                        <div class="insight-content">
-                            <h3 id="analyticsCompleted">0</h3>
-                            <p>Completed Tasks</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <h3 class="chart-title">Consistency Heatmap</h3>
-                    <div id="heatmapContainer"></div>
-                    <div class="heatmap-legend">
-                        <span class="legend-label">Less</span>
-                        <div class="legend-squares">
-                            <div class="legend-square level-0"></div>
-                            <div class="legend-square level-1"></div>
-                            <div class="legend-square level-2"></div>
-                            <div class="legend-square level-3"></div>
-                            <div class="legend-square level-4"></div>
-                        </div>
-                        <span class="legend-label">More</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- CALENDAR PAGE -->
-            <div id="page-calendar" class="page-content hidden">
-                <div class="card">
-                    <div class="calendar-header">
-                        <button class="btn-secondary btn" onclick="changeCalendarMonth(-1)">← Prev</button>
-                        <h2 id="calendarMonthYear"></h2>
-                        <button class="btn-secondary btn" onclick="changeCalendarMonth(1)">Next →</button>
-                    </div>
-                    <div class="calendar-grid">
-                        <div class="calendar-day-header">Sun</div>
-                        <div class="calendar-day-header">Mon</div>
-                        <div class="calendar-day-header">Tue</div>
-                        <div class="calendar-day-header">Wed</div>
-                        <div class="calendar-day-header">Thu</div>
-                        <div class="calendar-day-header">Fri</div>
-                        <div class="calendar-day-header">Sat</div>
-                    </div>
-                    <div class="calendar-grid" id="calendarDays"></div>
-                </div>
             </div>
 
             <!-- NOTES PAGE -->
@@ -1731,10 +1540,6 @@
                                 <span class="stat-row-label">Distractions</span>
                                 <span class="stat-row-value" id="distractionCount">0</span>
                             </div>
-                            <div class="stat-row">
-                                <span class="stat-row-label">Focus Score</span>
-                                <span class="stat-row-value highlight" id="focusScoreDisplay">100</span>
-                            </div>
                         </div>
                     </div>
 
@@ -1778,6 +1583,7 @@
 <script src="js/focus.js"></script>
 <script src="js/home.js"></script>
 <script src="js/review.js"></script>
+<script src="js/today.js"></script>
 <script src="js/notes.js"></script>
 <script>
     const API_URL = 'https://productivity-tracker-eau2.onrender.com/api';
@@ -1791,9 +1597,7 @@
     let tasks = [];
     let habits = [];
     let focusSessions = [];
-    let currentMonth = new Date().getMonth();
     let notes= []
-    let currentYear = new Date().getFullYear();
     let pomodoroInterval = null;
     let pomodoroSeconds = 0;
     let sessionElapsedSeconds = 0;
@@ -1802,14 +1606,6 @@
     let currentSessionDistractions = [];
     let autoMonitorEnabled = false;
     let distractionPenalty = 0.2;
-    let currentAnalyticsRange = 'weekly';
-    let focusScoreChart = null;
-    let productivityScoreChart = null;
-    let focusMinutesChart = null;
-    let distractionsChart = null;
-    let currentWeekOffset = 0;
-    let currentMonthYear = new Date().getFullYear();
-    let currentMonthMonth = new Date().getMonth() + 1;
 
     const theme = localStorage.getItem('theme') || 'dark';
     document.documentElement.setAttribute('data-theme', theme);
@@ -1821,9 +1617,6 @@
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('theme', next);
         document.getElementById('themeIcon').textContent = next === 'dark' ? '🌙' : '☀️';
-        if (!document.getElementById('page-analytics').classList.contains('hidden')) {
-            loadAnalyticsData();
-        }
     });
 
     if (token) {
@@ -1986,6 +1779,7 @@
         token = null;
         currentUser = null;
         tasks = []; habits = []; focusSessions = []; notes = [];
+        dayLog = null; dayLogDate = null; dayLogHistory = {};
         // Back to a clean sign-in form (never leave the last user's details typed in)
         document.getElementById('loginForm').reset();
         document.getElementById('registerForm').reset();
@@ -2019,12 +1813,10 @@
         document.querySelector(`.sidebar-item[data-page="${page}"]`).classList.add('active');
 
         const titles = {
-            home: 'Dashboard',
+            home: 'Today',
             tasks: 'Tasks',
             habits: 'Habits',
-            review: 'Weekly Review',
-            analytics: 'Analytics',
-            calendar: 'Calendar',
+            review: 'Insights',
             pomodoro: 'Focus',
             notes: 'Notes'
         };
@@ -2034,10 +1826,6 @@
         if (page === 'tasks') renderTasks();
         if (page === 'habits') renderHabits();
         if (page === 'review') loadReview();
-        if (page === 'calendar') renderCalendar();
-        if (page === 'analytics') {
-            changeAnalyticsRange('weekly');
-        }
         if (page === 'home') renderHome();
         if (page === 'pomodoro') { refreshFocusTaskOptions(); renderCompletedSessions(); }
         if (page === 'notes') renderNotes();
@@ -2080,92 +1868,6 @@
         const totalMinutes = todaySessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
         document.getElementById('focusMinutesCount').textContent = totalMinutes;
         document.getElementById('sessionCount').textContent = todaySessions.length;
-    }
-
-    function renderCalendar() {
-        const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-        document.getElementById('calendarMonthYear').textContent = `${monthNames[currentMonth]} ${currentYear}`;
-
-        const firstDay = new Date(currentYear, currentMonth, 1).getDay();
-        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-        const today = todayStr();
-
-        let html = '';
-        for (let i = 0; i < firstDay; i++) {
-            html += '<div></div>';
-        }
-
-        for (let day = 1; day <= daysInMonth; day++) {
-            const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const dayTasks = tasks.filter(t => taskDateStr(t) === dateStr);
-            const habitsDone = habits.filter(h => habitDoneOn(h, dateStr)).length;
-            const overdueTasks = dayTasks.filter(t => isOverdue(t));
-            const dueTasks = dayTasks.filter(t => t.status !== 'completed' && !isOverdue(t));
-            const doneTasks = dayTasks.filter(t => t.status === 'completed');
-
-            html += `
-                <div class="calendar-day ${dateStr === today ? 'today' : ''}" onclick="showDayModal('${dateStr}')"
-                     title="${dayTasks.length} task(s), ${habitsDone} habit check-in(s)">
-                    ${day}
-                    <div class="calendar-indicators">
-                        ${overdueTasks.length ? '<div class="indicator-dot dot-red"></div>' : ''}
-                        ${dueTasks.length ? '<div class="indicator-dot dot-blue"></div>' : ''}
-                        ${doneTasks.length || habitsDone ? '<div class="indicator-dot dot-green"></div>' : ''}
-                    </div>
-                </div>
-            `;
-        }
-
-        document.getElementById('calendarDays').innerHTML = html;
-    }
-
-    function showDayModal(dateStr) {
-        const formattedDate = new Date(dateStr + 'T12:00:00').toLocaleDateString(undefined, {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-        });
-
-        const dayTasks = tasks.filter(t => taskDateStr(t) === dateStr);
-        const pendingTasks = dayTasks.filter(t => t.status !== 'completed');
-        const completedTasks = dayTasks.filter(t => t.status === 'completed');
-        const dayHabits = habits.filter(h => habitDoneOn(h, dateStr));
-        const daySessions = focusSessions.filter(s => getLocalDateStr(new Date(s.startedAt)) === dateStr);
-        const dayFocus = daySessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0);
-
-        const taskRow = (task, done) => `
-            <div class="modal-item" style="cursor:pointer" onclick="closeModal(); openTaskModal('${task._id}')">
-                <span class="priority-badge priority-${task.priority}">${task.priority}</span>
-                <span style="flex: 1; ${done ? 'text-decoration: line-through; opacity: 0.7' : ''}">📋 ${esc(task.title)}</span>
-            </div>`;
-
-        openModal(`
-            <div class="modal-header">${formattedDate}</div>
-            ${dayFocus ? `<p class="hint" style="margin-bottom:16px">⏱ ${formatMinutes(dayFocus)} of focus across ${daySessions.length} session(s)</p>` : ''}
-
-            <div class="modal-section">
-                <div class="modal-section-title">Pending</div>
-                ${pendingTasks.length ? pendingTasks.map(t => taskRow(t, false)).join('') : '<div class="modal-empty">No pending items</div>'}
-            </div>
-
-            <div class="modal-section">
-                <div class="modal-section-title">Completed</div>
-                ${completedTasks.map(t => taskRow(t, true)).join('')}
-                ${dayHabits.map(habit => `
-                    <div class="modal-item">
-                        <span style="flex: 1">✓ ${esc(habit.name)}</span>
-                    </div>`).join('')}
-                ${completedTasks.length === 0 && dayHabits.length === 0 ? '<div class="modal-empty">No completed items</div>' : ''}
-            </div>
-            ${dateStr <= todayStr() ? '' : `<button class="btn btn-secondary" onclick="closeModal(); openTaskModal(); setTimeout(() => document.getElementById('tmDate').value = '${dateStr}', 60)">+ Add task on this day</button>`}`);
-    }
-
-    function changeCalendarMonth(delta) {
-        currentMonth += delta;
-        if (currentMonth > 11) { currentMonth = 0; currentYear++; }
-        if (currentMonth < 0) { currentMonth = 11; currentYear--; }
-        renderCalendar();
     }
 
     function toggleAutoMonitor() {
@@ -2261,9 +1963,6 @@
     function updateDistractionCount() {
         const count = currentSessionDistractions.length;
         document.getElementById('distractionCount').textContent = count;
-    
-        const focusScore = Math.max(0, 1 - (count * 0.2));
-        document.getElementById('focusScoreDisplay').textContent = Math.round(focusScore * 100);
     }
 
     function renderDistractionList() {
@@ -2299,465 +1998,6 @@
 
 
 
-
-    function changeAnalyticsRange(range) {
-        currentAnalyticsRange = range;
-        const summary = document.querySelector('.analytics-summary1');
-        if (summary) {
-            if (range === 'daily') {
-                summary.style.display = 'none';
-            } else {
-                summary.style.display = 'block';
-            }
-        }
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        document.querySelector(`[data-range="${range}"]`).classList.add('active');
-        
-        document.getElementById('dateSelector').classList.add('hidden');
-        document.getElementById('weekSelector').classList.add('hidden');
-        document.getElementById('monthSelector').classList.add('hidden');
-        
-        if (range === 'daily') {
-            document.getElementById('dateSelector').classList.remove('hidden');
-            document.getElementById('analyticsDateInput').value = todayStr();
-        } else if (range === 'weekly') {
-            document.getElementById('weekSelector').classList.remove('hidden');
-            currentWeekOffset = 0;
-            updateWeekDisplay();
-        } else {
-            document.getElementById('monthSelector').classList.remove('hidden');
-            const now = new Date();
-            currentMonthYear = now.getFullYear();
-            currentMonthMonth = now.getMonth() + 1;
-            updateMonthDisplay();
-        }
-        
-        loadAnalyticsData();
-    }
-
-    function changeWeek(delta) {
-        currentWeekOffset += delta;
-        updateWeekDisplay();
-        loadAnalyticsData();
-    }
-
-    function changeMonth(delta) {
-        currentMonthMonth += delta;
-        if (currentMonthMonth > 12) {
-            currentMonthMonth = 1;
-            currentMonthYear++;
-        } else if (currentMonthMonth < 1) {
-            currentMonthMonth = 12;
-            currentMonthYear--;
-        }
-        updateMonthDisplay();
-        loadAnalyticsData();
-    }
-
-    function updateWeekDisplay() {
-        const today = new Date();
-        today.setDate(today.getDate() + (currentWeekOffset * 7));
-        
-        const weekStart = new Date(today);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-        
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekEnd.getDate() + 6);
-        
-        const startStr = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const endStr = weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        
-        document.getElementById('weekDisplay').textContent = `${startStr} - ${endStr}`;
-    }
-
-    function updateMonthDisplay() {
-        const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-        document.getElementById('monthDisplay').textContent = `${monthNames[currentMonthMonth - 1]} ${currentMonthYear}`;
-    }
-
-    async function loadAnalyticsData() {
-        try {
-            let endpoint;
-            let range = currentAnalyticsRange;
-            
-            if (range === 'daily') {
-                const date = document.getElementById('analyticsDateInput').value || todayStr();
-                endpoint = `/analytics/daily/${date}`;
-            } else if (range === 'weekly') {
-                endpoint = `/analytics/weekly?offset=${currentWeekOffset}`;
-            } else {
-                endpoint = `/analytics/monthly?year=${currentMonthYear}&month=${currentMonthMonth}`;
-            }
-            
-            const data = await apiCall(endpoint);
-            renderAnalyticsCharts(data, range);
-            updateAnalyticsStats(data);
-            renderHeatmap(data, range);
-        } catch (err) {
-            console.error('Failed to load analytics:', err);
-        }
-    }
-
-    function createChart(canvasId, labels, data, label, chartInstance) {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas) return null;
-        
-        if (chartInstance) {
-            try {
-                chartInstance.destroy();
-            } catch (e) {
-                console.log('Chart destroy error:', e);
-            }
-        }
-        
-        const hasData = data && data.length >= 1 && !data.every(v => v === 0);
-        
-        if (!hasData) {
-            const parentDiv = canvas.parentElement.parentElement;
-            const messageDiv = parentDiv.querySelector('.chart-empty-state') || document.createElement('div');
-            messageDiv.className = 'chart-empty-state';
-            messageDiv.textContent = 'No data for this period yet 📈';
-            
-            if (!parentDiv.querySelector('.chart-empty-state')) {
-                canvas.parentElement.insertAdjacentElement('afterend', messageDiv);
-            }
-            canvas.parentElement.style.display = 'none';
-            return null;
-        }
-        
-        canvas.parentElement.style.display = 'block';
-        const messageDiv = canvas.parentElement.parentElement.querySelector('.chart-empty-state');
-        if (messageDiv) messageDiv.remove();
-        
-        if (data.length === 1) {
-            labels = [labels[0], labels[0] + ' '];
-            data = [data[0], data[0]];
-        }
-        
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        
-        const lineColor = isDark ? '#8b5cf6' : '#ff4d4d';
-        const gradientStart = isDark ? 'rgba(139, 92, 246, 0.5)' : 'rgba(255, 77, 77, 0.5)';
-        const gradientEnd = isDark ? 'rgba(139, 92, 246, 0.01)' : 'rgba(255, 77, 77, 0.01)';
-        const textColor = isDark ? '#cbd5e1' : '#334155';
-        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.15)';
-        const tooltipBg = isDark ? 'rgba(26, 40, 65, 0.95)' : 'rgba(255, 255, 255, 0.95)';
-        const tooltipBorder = isDark ? '#8b5cf6' : '#ff4d4d';
-        
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
-        
-        const gradient = ctx.createLinearGradient(0, 0, 0, 350);
-        gradient.addColorStop(0, gradientStart);
-        gradient.addColorStop(1, gradientEnd);
-        
-        const newChart = new Chart(canvas, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [{
-                    data: data,
-                    borderColor: lineColor,
-                    backgroundColor: gradient,
-                    borderWidth: 4,
-                    tension: 0.5,
-                    fill: true,
-                    pointBackgroundColor: lineColor,
-                    pointBorderColor: '#fff',
-                    pointBorderWidth: 2,
-                    pointRadius: 6,
-                    pointHoverRadius: 8,
-                    pointHoverBorderWidth: 3
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                animation: {
-                    duration: 800,
-                    easing: 'easeOutQuart'
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        enabled: true,
-                        backgroundColor: tooltipBg,
-                        titleColor: textColor,
-                        bodyColor: textColor,
-                        borderColor: tooltipBorder,
-                        borderWidth: 2,
-                        padding: 12,
-                        displayColors: false,
-                        callbacks: {
-                            label: function(context) {
-                                return context.parsed.y + (label.includes('Score') ? '%' : '');
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            color: textColor,
-                            font: { size: 12, weight: '500' }
-                        },
-                        grid: { color: gridColor }
-                    },
-                    x: {
-                        ticks: {
-                            color: textColor,
-                            font: { size: 12, weight: '500' }
-                        },
-                        grid: { color: gridColor }
-                    }
-                }
-            }
-        });
-        
-        return newChart;
-    }
-
-    function renderAnalyticsCharts(data, range) {
-        if (range === 'daily') {
-            document.querySelectorAll('.chart-container').forEach(el => {
-                el.style.display = 'none';
-            });
-            return;
-        }
-        
-        document.querySelectorAll('.chart-container').forEach(el => {
-            el.style.display = 'grid';
-        });
-        
-        let labels = [];
-        let focusData = [];
-        let productivityData = [];
-        let minutesData = [];
-        let distractionsData = [];
-        
-        (data.daily || []).forEach(day => {
-            const d = new Date(day.date + 'T00:00:00');
-            labels.push(range === 'weekly'
-                ? d.toLocaleDateString('en-US', { weekday: 'short' })
-                : d.getDate());
-            focusData.push(day.focusScore || 0);
-            productivityData.push(day.productivityScore || 0);
-            minutesData.push(day.focusMinutes || 0);
-            distractionsData.push(day.distractions || 0);
-        });
-
-        focusScoreChart = createChart('focusScoreChart', labels, focusData, 'Focus Score', focusScoreChart);
-        productivityScoreChart = createChart('productivityScoreChart', labels, productivityData, 'Productivity Score', productivityScoreChart);
-        focusMinutesChart = createChart('focusMinutesChart', labels, minutesData, 'Focus Minutes', focusMinutesChart);
-        distractionsChart = createChart('distractionsChart', labels, distractionsData, 'Distractions', distractionsChart);
-    }
-
-    function renderHeatmap(data, range) {
-    const container = document.getElementById('heatmapContainer');
-    const heatmapCard = container?.parentElement;
-    if (!container || !heatmapCard) return;
-    
-    if (range === 'daily') {
-        heatmapCard.style.display = 'none';
-        return;
-    }
-    
-    heatmapCard.style.display = 'block';
-    
-    let days = [];
-    const dailyStats = data.daily || [];
-    
-    const statsMap = {};
-    dailyStats.forEach(stat => {
-        statsMap[stat.date] = stat;
-    });
-    
-    if (range === 'weekly') {
-        const today = new Date();
-        today.setDate(today.getDate() + (currentWeekOffset * 7));
-        
-        const weekStart = new Date(today);
-        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-        weekStart.setHours(0, 0, 0, 0);
-        
-        for (let i = 0; i < 7; i++) {
-            const date = new Date(weekStart);
-            date.setDate(date.getDate() + i);
-            date.setHours(0, 0, 0, 0);
-            days.push(date);
-        }
-        
-        container.style.gridTemplateColumns = 'repeat(7, 1fr)';
-        container.style.gridAutoFlow = '';
-    } else {
-        const year = currentMonthYear;
-        const month = currentMonthMonth - 1;
-        
-        const firstDay = new Date(year, month, 1);
-        firstDay.setHours(0, 0, 0, 0);
-        const lastDay = new Date(year, month + 1, 0);
-        lastDay.setHours(0, 0, 0, 0);
-        
-        // Add empty cells for days before month start
-        const startDay = firstDay.getDay();
-        for (let i = 0; i < startDay; i++) {
-            days.push(null); // Empty cell
-        }
-        
-        // Add all days of the month
-        for (let d = 1; d <= lastDay.getDate(); d++) {
-            const date = new Date(year, month, d);
-            date.setHours(0, 0, 0, 0);
-            days.push(date);
-        }
-        
-        // Calculate weeks needed
-        const totalCells = days.length;
-        const weeksNeeded = Math.ceil(totalCells / 7);
-        
-        // Set grid to 7 columns (days of week)
-        container.style.gridTemplateColumns = 'repeat(7, 1fr)';
-        container.style.gridAutoFlow = 'row'; // Fill rows, not columns
-    }
-    
-    let maxValue = 0;
-    days.forEach(day => {
-        if (!day) return;
-        const dateStr = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-        const stat = statsMap[dateStr];
-        if (stat) {
-            const value = stat.focusMinutes || 0;
-            if (value > maxValue) maxValue = value;
-        }
-    });
-    
-    if (maxValue === 0) {
-        container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">No activity yet — start tracking to build consistency</div>';
-        return;
-    }
-    
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    
-    container.innerHTML = days.map((day, index) => {
-        if (!day) {
-            return '<div class="heatmap-cell" style="background: transparent; cursor: default;"></div>';
-        }
-        
-        const dateStr = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-        const stat = statsMap[dateStr] || {};
-        const value = stat.focusMinutes || 0;
-        
-        let level = 0;
-        if (value > 0 && maxValue > 0) {
-            const intensity = value / maxValue;
-            if (intensity <= 0.25) level = 1;
-            else if (intensity <= 0.5) level = 2;
-            else if (intensity <= 0.75) level = 3;
-            else level = 4;
-        }
-        
-        const isToday = dateStr === todayStr;
-        
-        return `
-            <div class="heatmap-cell level-${level} ${isToday ? 'today' : ''}" 
-                 data-date="${dateStr}"
-                 data-minutes="${stat.focusMinutes || 0}"
-                 data-sessions="${stat.sessions || 0}"
-                 data-tasks="${stat.tasksCompleted || 0}"
-                 onmouseenter="showHeatmapTooltip(event, this)"
-                 onmouseleave="hideHeatmapTooltip()">
-            </div>
-        `;
-    }).join('');
-}
-
-    function showHeatmapTooltip(event, cell) {
-        const date = new Date(cell.dataset.date + 'T00:00:00');
-        const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        
-        const tooltip = document.createElement('div');
-        tooltip.className = 'heatmap-tooltip';
-        tooltip.innerHTML = `
-            <strong>${formatted}</strong><br>
-            ${cell.dataset.minutes} min focus<br>
-            ${cell.dataset.sessions} sessions<br>
-            ${cell.dataset.tasks} tasks completed
-        `;
-        
-        tooltip.style.left = (event.pageX + 10) + 'px';
-        tooltip.style.top = (event.pageY - 40) + 'px';
-        tooltip.id = 'heatmapTooltip';
-        
-        document.body.appendChild(tooltip);
-    }
-
-    function hideHeatmapTooltip() {
-        document.getElementById('heatmapTooltip')?.remove();
-    }
-
-    function updateAnalyticsStats(data) {
-        const totals = data.totals || {};
-    const stats = data.stats || totals;
-    const dailyStats = data.daily || [];
-    
-    let focusScore = stats.focusScore;
-    let productivityScore = stats.productivityScore;
-    
-    if (focusScore === undefined || focusScore === null || isNaN(focusScore)) {
-        focusScore = 0;
-    }
-    if (productivityScore === undefined || productivityScore === null || isNaN(productivityScore)) {
-        productivityScore = 0;
-    }
-    
-    focusScore = Math.max(0, Math.min(100, Math.round(focusScore)));
-    productivityScore = Math.max(0, Math.min(100, Math.round(productivityScore)));
-    
-    document.getElementById('focusScoreValue').textContent = focusScore + '%';
-    document.getElementById('productivityScoreValue').textContent = productivityScore + '%';
-        document.getElementById('analyticsSessions').textContent = stats.sessions || 0;
-        document.getElementById('analyticsMinutes').textContent = stats.focusMinutes || 0;
-        
-        const overdue = tasks.filter(t => isOverdue(t)).length;
-        const pending = tasks.filter(t => t.status !== 'completed').length;
-        const completed = tasks.filter(t => t.status === 'completed').length;
-        
-        document.getElementById('analyticsOverdue').textContent = overdue;
-        document.getElementById('analyticsPending').textContent = pending;
-        document.getElementById('analyticsCompleted').textContent = completed;
-        
-        if (dailyStats.length > 0) {
-            const focusDays = dailyStats.filter(d => d.sessions > 0);
-            const avgFocus = focusDays.length
-                ? Math.round(focusDays.reduce((sum, d) => sum + (d.focusScore || 0), 0) / focusDays.length)
-                : 0;
-            const totalMinutes = dailyStats.reduce((sum, d) => sum + (d.focusMinutes || 0), 0);
-
-            // Best day = highest productivity score (ties go to more focus minutes)
-            const bestDayData = dailyStats.reduce((best, day) => {
-                if (!best) return day.productivityScore > 0 ? day : null;
-                return day.productivityScore > best.productivityScore ||
-                    (day.productivityScore === best.productivityScore && day.focusMinutes > best.focusMinutes) ? day : best;
-            }, null);
-
-            const bestDayStr = bestDayData
-                ? new Date(bestDayData.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-                : '—';
-
-            document.getElementById('avgFocusScore').textContent = avgFocus + '%';
-            document.getElementById('totalFocusMinutes').textContent = totalMinutes;
-            document.getElementById('bestDay').textContent = bestDayStr;
-        } else {
-            document.getElementById('avgFocusScore').textContent = '0%';
-            document.getElementById('totalFocusMinutes').textContent = '0';
-            document.getElementById('bestDay').textContent = '—';
-        }
-    }
 
 
     resetPomodoro();

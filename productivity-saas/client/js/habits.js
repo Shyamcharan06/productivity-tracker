@@ -137,7 +137,6 @@ function completeHabit(id) {
 function renderHabitViews() {
     if (currentPage() === 'habits') renderHabits();
     if (currentPage() === 'home') renderHome();
-    if (currentPage() === 'calendar') renderCalendar();
 }
 
 function colorSwatches(name, current) {

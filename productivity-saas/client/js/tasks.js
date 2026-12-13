@@ -201,7 +201,6 @@ function toggleTaskView(view) {
 
 function refreshTaskViews() {
     if (currentPage() === 'tasks') renderTasks();
-    if (currentPage() === 'calendar') renderCalendar();
     if (currentPage() === 'home') renderHome();
     refreshFocusTaskOptions();
 }
@@ -236,7 +235,6 @@ async function addTask() {
     const input = document.getElementById('taskName');
     const parsed = parseQuickTask(input.value);
     const date = document.getElementById('taskDate').value || todayStr();
-    const time = document.getElementById('taskTime').value;
 
     if (!parsed.title) {
         toast('Please enter a task name', 'error');
@@ -249,32 +247,11 @@ async function addTask() {
             title: parsed.title,
             priority: parsed.priority || document.getElementById('taskPriority').value,
             tags: parsed.tags,
-            dueDate: localDueISO(date, time)
+            dueDate: localDueISO(date)
         });
         input.value = '';
-        document.getElementById('taskTime').value = '';
         toast('Task added');
         input.focus();
-    } catch (err) {
-        toast('Failed to add task: ' + err.message, 'error');
-    }
-}
-
-// Quick add on the Home page (due today)
-async function quickAddTask() {
-    const input = document.getElementById('quickTaskInput');
-    const parsed = parseQuickTask(input.value);
-    if (!parsed.title) return;
-
-    try {
-        await createTask({
-            title: parsed.title,
-            priority: parsed.priority || 'medium',
-            tags: parsed.tags,
-            dueDate: localDueISO(todayStr())
-        });
-        input.value = '';
-        toast('✅ Task added for today');
     } catch (err) {
         toast('Failed to add task: ' + err.message, 'error');
     }

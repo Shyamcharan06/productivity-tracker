@@ -4,6 +4,7 @@ const Task = require('../models/Task');
 const Habit = require('../models/Habit');
 const FocusSession = require('../models/FocusSession');
 const Distraction = require('../models/Distraction');
+const DailyLog = require('../models/DailyLog');
 const auth = require('../middleware/auth');
 const {
   DATE_RE, localToday, tzOffset, localMidnightUTC, toLocalDateStr, toLocalHour
@@ -57,21 +58,23 @@ router.get('/review', auth, async (req, res) => {
     const prevFrom = localMidnightUTC(prevStart, offset);
 
     const uid = req.user._id;
-    const [sessions, prevSessions, completedTasks, prevCompletedTasks, distractions, prevDistractions, habits] = await Promise.all([
+    const [sessions, prevSessions, completedTasks, prevCompletedTasks, distractions, prevDistractions, habits, logs] = await Promise.all([
       FocusSession.find({ user: uid, startedAt: { $gte: from, $lt: to } }).populate('task', 'title tags estimatedMinutes'),
       FocusSession.find({ user: uid, startedAt: { $gte: prevFrom, $lt: from } }),
       Task.find({ user: uid, completedAt: { $gte: from, $lt: to } }),
       Task.countDocuments({ user: uid, completedAt: { $gte: prevFrom, $lt: from } }),
       Distraction.find({ user: uid, createdAt: { $gte: from, $lt: to } }),
       Distraction.countDocuments({ user: uid, createdAt: { $gte: prevFrom, $lt: from } }),
-      Habit.find({ user: uid })
+      Habit.find({ user: uid }),
+      DailyLog.find({ user: uid, date: { $gte: start, $lte: Habit.addDays(start, 6) } })
     ]);
 
     // ---- Per-day buckets ----
     const byDay = {};
     days.forEach(d => {
-      byDay[d] = { date: d, focusMinutes: 0, sessions: 0, tasksCompleted: 0, habitsCompleted: 0, distractions: 0 };
+      byDay[d] = { date: d, focusMinutes: 0, sessions: 0, tasksCompleted: 0, habitsCompleted: 0, distractions: 0, followThrough: null };
     });
+    logs.forEach(l => { if (byDay[l.date]) byDay[l.date].followThrough = DailyLog.followThrough(l); });
     sessions.forEach(s => {
       const d = byDay[toLocalDateStr(s.startedAt, offset)];
       if (d) { d.focusMinutes += Math.floor(s.duration / 60); d.sessions++; }
@@ -138,8 +141,15 @@ router.get('/review', auth, async (req, res) => {
       sessions: sessions.length,
       tasksCompleted: completedTasks.length,
       distractions: distractions.length,
-      habitRate: habitRows.length ? Math.round(habitRows.reduce((s, h) => s + h.rate, 0) / habitRows.length * 100) : null
+      habitRate: habitRows.length ? Math.round(habitRows.reduce((s, h) => s + h.rate, 0) / habitRows.length * 100) : null,
+      followThrough: null,
+      plannedDays: 0
     };
+    const planned = Object.values(byDay).filter(d => d.followThrough !== null);
+    if (planned.length) {
+      totals.plannedDays = planned.length;
+      totals.followThrough = Math.round(planned.reduce((s, d) => s + d.followThrough, 0) / planned.length);
+    }
     const previous = {
       focusMinutes: prevSessions.reduce((sum, s) => sum + Math.floor(s.duration / 60), 0),
       sessions: prevSessions.length,
@@ -181,6 +191,11 @@ router.get('/review', auth, async (req, res) => {
     if (overEstimate.length) {
       const t = overEstimate[0];
       insights.push({ icon: '⏳', text: `"${t.title}" took ${minutes(t.minutes)} against a ${t.estimatedMinutes}-minute estimate.` });
+    }
+    if (totals.followThrough !== null) {
+      insights.push(totals.followThrough >= 80
+        ? { icon: '🤝', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. You're doing what you say you'll do.` }
+        : { icon: '🧭', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. Try planning fewer, more realistic items.` });
     }
     const strongHabit = habitRows.filter(h => h.rate >= 1);
     if (strongHabit.length) {

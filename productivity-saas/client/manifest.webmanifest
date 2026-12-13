@@ -15,6 +15,6 @@
   ],
   "shortcuts": [
     { "name": "Start focus session", "url": "./?page=pomodoro" },
-    { "name": "Weekly review", "url": "./?page=review" }
+    { "name": "Insights", "url": "./?page=review" }
   ]
 }

@@ -262,11 +262,11 @@ function skeleton(rows = 3) {
 
 // ---------- Keyboard shortcuts ----------
 
-const PAGE_KEYS = { '1': 'home', '2': 'tasks', '3': 'habits', '4': 'review', '5': 'analytics', '6': 'calendar', '7': 'pomodoro', '8': 'notes' };
+const PAGE_KEYS = { '1': 'home', '2': 'tasks', '3': 'habits', '4': 'pomodoro', '5': 'notes', '6': 'review' };
 
 function showShortcutHelp() {
     const rows = [
-        ['1 – 8', 'Switch page (Home, Tasks, Habits, Review, Analytics, Calendar, Focus, Notes)'],
+        ['1 – 6', 'Switch page (Today, Tasks, Habits, Focus, Notes, Insights)'],
         ['N', 'New task'],
         ['/', 'Search tasks / notes'],
         ['B', 'Toggle list / board view on Tasks'],

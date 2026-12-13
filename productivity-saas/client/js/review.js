@@ -1,5 +1,5 @@
 /* =========================================================================
-   review.js: the Weekly Review page. Summarises one week, compares it with
+   review.js: the Insights page (weekly review). Summarises one week, compares it with
    the week before, and turns the numbers into plain-English insights.
    ========================================================================= */
 
@@ -60,7 +60,8 @@ function renderReview(r, isCurrent) {
             ${stat('Focus time', formatMinutes(r.totals.focusMinutes), deltaHtml(r.change.focusMinutes))}
             ${stat('Tasks completed', r.totals.tasksCompleted, deltaHtml(r.change.tasksCompleted))}
             ${stat('Habit consistency', r.totals.habitRate === null ? '—' : r.totals.habitRate + '%', '<span class="delta">vs. your targets</span>')}
-            ${stat('Distractions', r.totals.distractions, deltaHtml(r.change.distractions, { lowerIsBetter: true }))}
+            ${stat('Plan kept', r.totals.followThrough === null ? '—' : r.totals.followThrough + '%',
+                `<span class="delta">${r.totals.plannedDays ? `over ${r.totals.plannedDays} planned day${r.totals.plannedDays > 1 ? 's' : ''}` : 'plan your days on Today'}</span>`)}
         </div>
 
         <div class="card mb-30">

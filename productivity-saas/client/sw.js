@@ -1,7 +1,7 @@
 /* Service worker: makes the app installable and lets the shell load offline.
    API requests always go to the network: data is never served stale. */
 
-const CACHE = 'pt-shell-v2';
+const CACHE = 'pt-shell-v3';
 const SHELL = [
     './',
     './index.html',
@@ -12,11 +12,11 @@ const SHELL = [
     './js/focus.js',
     './js/home.js',
     './js/review.js',
+    './js/today.js',
     './js/notes.js',
     './manifest.webmanifest',
     './icons/icon.svg',
-    './icons/icon-192.png',
-    'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js'
+    './icons/icon-192.png'
 ];
 
 self.addEventListener('install', event => {

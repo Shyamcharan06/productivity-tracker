@@ -327,7 +327,6 @@ function renderCompletedSessions() {
     list.innerHTML = todayList.map(session => {
         const duration = Math.floor(session.duration / 60);
         const distractionCount = session.distractions || 0;
-        const focusScorePercent = Math.round(Math.max(0, 1 - distractionCount * 0.2) * 100);
         const time = new Date(session.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const task = session.task ? tasks.find(t => t._id === session.task) : null;
 
@@ -338,8 +337,7 @@ function renderCompletedSessions() {
                     <span>${time}</span>
                     ${task ? `<span class="session-task">📌 ${esc(task.title)}</span>` : ''}
                     <span>${session.interrupted ? '⚠️ Interrupted' : '✅ Completed'}</span>
-                    <span>🎯 ${distractionCount} distractions</span>
-                    <span class="session-score">Score: ${focusScorePercent}%</span>
+                    <span>🎯 ${distractionCount} distraction${distractionCount === 1 ? '' : 's'}</span>
                 </div>
             </div>`;
     }).join('');

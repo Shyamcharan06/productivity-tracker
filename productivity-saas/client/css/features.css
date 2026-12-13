@@ -186,8 +186,62 @@ kbd {
 .home-hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
 .home-hero h2 { font-size: 26px; margin-bottom: 4px; }
 .home-hero p { color: var(--text-secondary); }
-.quick-add { display: flex; gap: 10px; flex: 0 1 460px; }
-.quick-add .input { flex: 1; }
+.timer-pill { display: inline-flex; align-items: center; gap: 12px; }
+.timer-pill #homeTimerDisplay { font-variant-numeric: tabular-nums; font-weight: 700; opacity: 0.9; }
+.section-title-row { display: flex; justify-content: space-between; align-items: center; }
+.section-title-row .link-btn { font-size: 14px; font-weight: 500; }
+
+/* ---------- Daily log (Today page) ---------- */
+
+.today-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.today-side { display: flex; flex-direction: column; gap: 24px; }
+.daylog-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.daylog-head .icon-btn { font-size: 22px; width: 36px; height: 36px; }
+.daylog-head .icon-btn:disabled { opacity: 0.3; cursor: default; }
+.daylog-title { flex: 1; }
+.daylog-title h2 { font-size: 20px; margin: 0; }
+.daylog-title small { color: var(--text-muted); }
+.daylog-score { font-size: 28px; font-weight: 800; text-align: right; line-height: 1.1; color: var(--text-muted); }
+.daylog-score small { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.daylog-score.score-good { color: var(--good); }
+.daylog-score.score-ok { color: var(--warn); }
+.daylog-score.score-low { color: var(--bad); }
+.daylog-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.daylog-cols h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 10px; }
+.plan-list, .did-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.plan-item, .did-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+    background: var(--bg-card-hover); border: 1px solid var(--border); font-size: 14px;
+}
+.plan-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-item.status-done .plan-text { text-decoration: line-through; opacity: 0.65; }
+.plan-item.status-skipped .plan-text { opacity: 0.5; }
+.plan-status { display: flex; gap: 4px; }
+.ps-btn {
+    width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); cursor: pointer; font-weight: 700; font-family: inherit;
+}
+.ps-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.ps-btn:not(:disabled):hover { color: var(--text-primary); }
+.ps-done.on { background: var(--good); border-color: var(--good); color: #fff; }
+.ps-partial.on { background: var(--warn); border-color: var(--warn); color: #fff; }
+.ps-skipped.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+.did-item { justify-content: space-between; }
+.did-item.auto { color: var(--text-secondary); background: transparent; border-style: dashed; }
+.inline-add { display: flex; gap: 8px; }
+.inline-add .input { flex: 1; min-width: 0; }
+.daylog-card .link-btn { margin-top: 6px; }
+.daylog-reflection { width: 100%; margin-top: 18px; resize: vertical; }
+.ft-strip { display: flex; gap: 6px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.ft-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; cursor: pointer; padding: 0; font-family: inherit; }
+.ft-bar { width: 100%; max-width: 22px; height: 40px; border-radius: 6px; background: var(--track); display: flex; align-items: flex-end; overflow: hidden; }
+.ft-bar span { display: block; width: 100%; border-radius: 6px; background: var(--text-muted); }
+.ft-bar span.score-good { background: var(--good); }
+.ft-bar span.score-ok { background: var(--warn); }
+.ft-bar span.score-low { background: var(--bad); }
+.ft-label { font-size: 11px; color: var(--text-muted); }
+.ft-day.current .ft-label { color: var(--accent); font-weight: 700; }
+.ft-day.current .ft-bar { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .home-grid { align-items: start; }
 .mini-task {
@@ -215,8 +269,6 @@ kbd {
 .mini-habit-name { flex: 1; }
 .mini-habit-streak { font-size: 12px; color: var(--text-muted); }
 
-.home-timer { text-align: center; }
-.home-timer-display { font-size: 52px; font-weight: 700; margin: 12px 0 4px; font-variant-numeric: tabular-nums; }
 .home-focus-task { color: var(--text-secondary); font-size: 14px; min-height: 20px; margin-bottom: 14px; }
 
 /* ---------- Tasks ---------- */
@@ -451,11 +503,19 @@ mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inhe
 /* ---------- Responsive / mobile ---------- */
 
 @media (max-width: 1024px) {
+    .today-grid { grid-template-columns: 1fr; }
     .task-board { grid-template-columns: 1fr; }
     .habit-form { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
+    /* Today: keep the three scores on one compact row */
+    #page-home .home-stats { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    #page-home .home-stats .stat-card { padding: 14px 6px; }
+    #page-home .home-stats .stat-value { font-size: 26px; }
+    #page-home .home-stats .stat-label { font-size: 11px; }
+    #page-home .home-stats .why { display: none; }
+
     /* Sidebar becomes a bottom tab bar */
     .sidebar, .sidebar:hover {
         width: 100%; height: 64px; top: auto; bottom: 0; left: 0;
@@ -476,7 +536,8 @@ mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inhe
     .page-title { font-size: 24px; }
 
     .home-hero h2 { font-size: 22px; }
-    .quick-add { flex-basis: 100%; }
+    .timer-pill { width: 100%; justify-content: center; }
+    .daylog-cols { grid-template-columns: 1fr; }
     .stat-value { font-size: 36px; }
     .task-toolbar { flex-wrap: wrap; }
     .task-toolbar #taskSearch { flex-basis: 100%; }

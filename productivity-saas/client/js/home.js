@@ -1,6 +1,6 @@
 /* =========================================================================
-   home.js: the dashboard: today's tasks & habits at a glance, plus the two
-   headline scores with an explanation of how each was calculated.
+   home.js: the Today page: the daily log (see today.js), what's due, habit
+   check-ins, and the headline scores with an explanation of each.
    ========================================================================= */
 
 let scoreBreakdown = null;
@@ -91,22 +91,26 @@ function renderHome() {
     const habitsDone = habits.filter(h => habitDoneOn(h, today)).length;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('homeFocusMinutes', formatMinutes(focusMin));
-    set('homeSessions', `${sessions.length} session${sessions.length === 1 ? '' : 's'} today`);
-    set('homeHabitsDone', `${habitsDone}/${habits.length}`);
 
     const hour = new Date().getHours();
     const name = currentUser?.name ? currentUser.name.split(' ')[0] : '';
     set('homeGreeting', `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? ', ' + name : ''}`);
     const remaining = overdue.length + dueToday.length;
-    set('homeSummary', remaining
-        ? `${remaining} task${remaining === 1 ? '' : 's'} left for today${overdue.length ? ` (${overdue.length} overdue)` : ''} · ${doneToday.length} done`
-        : doneToday.length ? `All clear for today: ${doneToday.length} task${doneToday.length === 1 ? '' : 's'} done 🎉` : 'Nothing due today. Plan something or start a focus session.');
+    const bits = [
+        remaining ? `${remaining} task${remaining === 1 ? '' : 's'} left${overdue.length ? ` (${overdue.length} overdue)` : ''}`
+            : doneToday.length ? 'All tasks done 🎉' : 'Nothing due',
+        `${formatMinutes(focusMin)} focused`,
+        habits.length ? `${habitsDone}/${habits.length} habits` : null
+    ].filter(Boolean);
+    set('homeSummary', bits.join(' · '));
 
     // Today's task list
     const todayEl = document.getElementById('homeTodayTasks');
     if (todayEl) {
-        const list = [...overdue, ...dueToday].slice(0, 8);
+        // Tasks already on today's plan are shown there, not twice
+        const planned = new Set(dayLog && dayLog.date === today ? dayLog.plan.map(i => i.task).filter(Boolean) : []);
+        const all = [...overdue, ...dueToday];
+        const list = all.filter(t => !planned.has(t._id)).slice(0, 8);
         todayEl.innerHTML = list.length ? list.map(t => `
             <div class="mini-task ${isOverdue(t) ? 'overdue' : ''}">
                 <div class="task-checkbox" role="checkbox" aria-checked="false" tabindex="0" onclick="toggleTask('${t._id}')"
@@ -114,8 +118,8 @@ function renderHome() {
                 <span class="mini-task-title" onclick="openTaskModal('${t._id}')">${esc(t.title)}</span>
                 ${isOverdue(t) ? `<span class="task-due due-late">${formatDue(t)}</span>` : `<span class="priority-badge priority-${t.priority}">${t.priority}</span>`}
                 <button class="icon-btn" title="Focus on this" onclick="startFocusOnTask('${t._id}')">▶</button>
-            </div>`).join('') + (overdue.length + dueToday.length > 8 ? `<a href="#" class="see-all" onclick="navigateTo('tasks'); return false;">See all →</a>` : '')
-            : '<div class="empty-state small">Nothing due today ✨</div>';
+            </div>`).join('') + (all.filter(t => !planned.has(t._id)).length > 8 ? `<a href="#" class="see-all" onclick="navigateTo('tasks'); return false;">See all →</a>` : '')
+            : `<div class="empty-state small">${all.length ? 'Everything due today is in your plan 👌' : 'Nothing due today ✨'}</div>`;
     }
 
     // Today's habits
@@ -135,4 +139,13 @@ function renderHome() {
     updateFocusTaskLabel();
     renderHomeScores();
     scheduleScoreRefresh();
+
+    // Daily log: load once, then just redraw (tasks/habits feed "actually did")
+    if (!dayLog || !dayLogDate) loadDayLog(todayStr());
+    else {
+        if (syncLinkedPlanItems()) { dayLog.followThrough = followThroughOf(dayLog); dayLogHistory[dayLog.date] = dayLog.followThrough; }
+        const typing = document.activeElement && document.getElementById('dayLog')?.contains(document.activeElement);
+        if (!typing) renderDayLog();
+    }
+    renderHomeFollowThrough();
 }

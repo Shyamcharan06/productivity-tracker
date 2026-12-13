@@ -3,6 +3,7 @@ const router = express.Router();
 const Task = require('../models/Task');
 const FocusSession = require('../models/FocusSession');
 const auth = require('../middleware/auth');
+const DailyLog = require('../models/DailyLog');
 const { localToday } = require('../utils/localDate');
 
 const EDITABLE = ['title', 'description', 'status', 'priority', 'dueDate', 'tags', 'subtasks', 'estimatedMinutes', 'recurrence'];
@@ -96,6 +97,15 @@ router.patch('/:id', auth, async (req, res) => {
       if (nextTask) await nextTask.save();
     }
 
+    // A plan item linked to this task follows its status on today's log
+    if (previousStatus !== task.status && (previousStatus === 'completed' || task.status === 'completed')) {
+      await DailyLog.updateOne(
+        { user: req.user._id, date: localToday(req), 'plan.task': task._id },
+        { $set: { 'plan.$[i].status': task.status === 'completed' ? 'done' : 'open' } },
+        { arrayFilters: [{ 'i.task': task._id }] }
+      );
+    }
+
     res.json({ task, nextTask });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -113,6 +123,11 @@ router.delete('/:id', auth, async (req, res) => {
 
     // Keep the sessions (they're still real focus time) but unlink them
     await FocusSession.updateMany({ user: req.user._id, task: task._id }, { $set: { task: null } });
+    await DailyLog.updateMany(
+      { user: req.user._id, 'plan.task': task._id },
+      { $set: { 'plan.$[i].task': null } },
+      { arrayFilters: [{ 'i.task': task._id }] }
+    );
 
     res.json({ message: 'Task deleted' });
   } catch (error) {
