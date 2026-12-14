@@ -162,10 +162,11 @@ function autoActivity(date) {
     const planned = new Set(dayLog.plan.map(i => i.task).filter(Boolean));
     const doneTasks = tasks.filter(t => t.status === 'completed' && t.completedAt &&
         getLocalDateStr(new Date(t.completedAt)) === date && !planned.has(t._id));
-    const doneHabits = habits.filter(h => habitDoneOn(h, date));
+    const doneHabits = habits.filter(h => (!h.kind || h.kind === 'check') && habitDoneOn(h, date));
+    const measured = habits.filter(h => h.kind && h.kind !== 'check' && trackerValue(h, date) !== null);
     const sessions = focusSessions.filter(s => getLocalDateStr(new Date(s.startedAt)) === date);
     const minutes = sessions.reduce((s, x) => s + Math.floor(x.duration / 60), 0);
-    return { doneTasks, doneHabits, sessions, minutes };
+    return { doneTasks, doneHabits, measured, sessions, minutes };
 }
 
 // ---------- Rendering ----------
@@ -200,6 +201,7 @@ function renderDayLog() {
     const autoRows = [
         ...act.doneTasks.map(t => `<div class="did-item auto">✅ ${esc(t.title)}</div>`),
         ...act.doneHabits.map(h => `<div class="did-item auto">🔁 ${esc(h.name)}</div>`),
+        ...act.measured.map(h => `<div class="did-item auto">📏 ${esc(h.name)}: ${esc(formatTrackerValue(h, trackerValue(h, date)))}${habitDoneOn(h, date) ? ' ✓' : ''}</div>`),
         act.sessions.length ? `<div class="did-item auto">⏳ ${formatMinutes(act.minutes)} focused · ${act.sessions.length} session${act.sessions.length === 1 ? '' : 's'}</div>` : ''
     ].join('');
     const extraRows = dayLog.extra.map((x, i) => `
@@ -242,7 +244,7 @@ function renderDayLog() {
             <section>
                 <h3>Actually did</h3>
                 ${isFuture ? '<div class="empty-state small">Fill this in at the end of the day.</div>' : `
-                <div class="did-list">${autoRows + extraRows || '<div class="empty-state small">Nothing recorded yet. Completed tasks, habits and focus time show up here on their own.</div>'}</div>
+                <div class="did-list">${autoRows + extraRows || '<div class="empty-state small">Nothing recorded yet. Completed tasks, tracked habits and numbers, and focus time show up here on their own.</div>'}</div>
                 <div class="inline-add">
                     <input class="input" id="extraInput" maxlength="200" placeholder="Something you did that wasn't planned…" onkeydown="if(event.key==='Enter') addExtraItem()">
                     <button class="btn btn-small" onclick="addExtraItem()">Add</button>

@@ -21,6 +21,75 @@ function minutes(n) {
   return `${n} minute${n === 1 ? '' : 's'}`;
 }
 
+function fmtValue(n) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+/**
+ * Look for links between what someone tracks and how their days go, over the
+ * last 30 finished days: e.g. "on days you slept 7 h or more you kept 82% of
+ * your plan, against 55% otherwise". Each tracker splits days into a "high"
+ * group (habit done / goal met / value at or above the median) and the rest;
+ * a link is reported when both groups have 3+ days and differ clearly.
+ */
+function findLinks(trackers, perDay, today) {
+  const metrics = [
+    { key: 'followThrough', min: 15, say: v => `kept ${v}% of your plan`, other: v => `${v}%` },
+    { key: 'focusMinutes', min: 20, say: v => `focused ${v} min`, other: v => `${v} min` }
+  ];
+  const avg = xs => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const links = [];
+
+  trackers.forEach(h => {
+    // A habit can only be "not done" on days it existed (or was backfilled to)
+    let since = '0000-00-00';
+    if (h.kind === 'check') {
+      since = h.createdAt ? h.createdAt.toISOString().slice(0, 10) : since;
+      if (h.completions.length && h.completions[0] < since) since = h.completions[0];
+    }
+    const days = Object.keys(perDay).filter(d => d < today && d >= since);
+    let isHigh, label;
+
+    if (h.kind === 'check') {
+      const set = new Set(h.completions);
+      isHigh = d => set.has(d);
+      label = `you did “${h.name}”`;
+    } else {
+      const vals = days.filter(d => h.values.has(d)).map(d => h.values.get(d)).sort((a, b) => a - b);
+      if (vals.length < 6) return;
+      if (h.hasTarget()) {
+        isHigh = d => h.values.has(d) && h.meetsGoal(h.values.get(d));
+        label = `you hit your “${h.name}” goal`;
+      } else {
+        const median = vals[Math.floor(vals.length / 2)];
+        if (median === vals[0]) return;   // not enough spread to compare
+        isHigh = d => h.values.get(d) >= median;
+        label = `“${h.name}” was ${fmtValue(median)}${h.kind === 'scale' ? '/5' : h.unit ? ' ' + h.unit : ''} or more`;
+      }
+      days.splice(0, days.length, ...days.filter(d => h.values.has(d)));
+    }
+
+    metrics.forEach(m => {
+      const hi = [], lo = [];
+      days.forEach(d => {
+        const v = perDay[d][m.key];
+        if (v === null || v === undefined) return;
+        (isHigh(d) ? hi : lo).push(v);
+      });
+      if (hi.length < 3 || lo.length < 3) return;
+      const a = avg(hi), b = avg(lo);
+      if (Math.abs(a - b) < m.min) return;
+      links.push({
+        strength: Math.abs(a - b) / (m.key === 'followThrough' ? 100 : Math.max(a, b, 1)),
+        icon: a > b ? '🔗' : '🔀',
+        text: `On days ${label}, you ${m.say(a)}, against ${m.other(b)} on other days.`
+      });
+    });
+  });
+
+  return links.sort((x, y) => y.strength - x.strength).slice(0, 2);
+}
+
 function pctChange(now, before) {
   if (!before) return now ? null : 0;
   return Math.round(((now - before) / before) * 100);
@@ -57,8 +126,12 @@ router.get('/review', auth, async (req, res) => {
     const to = localMidnightUTC(Habit.addDays(start, 7), offset);
     const prevFrom = localMidnightUTC(prevStart, offset);
 
+    // 30-day window (ending with this week, never past yesterday) for links
+    const linkEnd = Habit.addDays(start, 6) < today ? Habit.addDays(start, 6) : Habit.addDays(today, -1);
+    const linkStart = Habit.addDays(linkEnd, -29);
+
     const uid = req.user._id;
-    const [sessions, prevSessions, completedTasks, prevCompletedTasks, distractions, prevDistractions, habits, logs] = await Promise.all([
+    const [sessions, prevSessions, completedTasks, prevCompletedTasks, distractions, prevDistractions, habits, logs, linkLogs, linkSessions] = await Promise.all([
       FocusSession.find({ user: uid, startedAt: { $gte: from, $lt: to } }).populate('task', 'title tags estimatedMinutes'),
       FocusSession.find({ user: uid, startedAt: { $gte: prevFrom, $lt: from } }),
       Task.find({ user: uid, completedAt: { $gte: from, $lt: to } }),
@@ -66,7 +139,9 @@ router.get('/review', auth, async (req, res) => {
       Distraction.find({ user: uid, createdAt: { $gte: from, $lt: to } }),
       Distraction.countDocuments({ user: uid, createdAt: { $gte: prevFrom, $lt: from } }),
       Habit.find({ user: uid }),
-      DailyLog.find({ user: uid, date: { $gte: start, $lte: Habit.addDays(start, 6) } })
+      DailyLog.find({ user: uid, date: { $gte: start, $lte: Habit.addDays(start, 6) } }),
+      DailyLog.find({ user: uid, date: { $gte: linkStart, $lte: linkEnd } }),
+      FocusSession.find({ user: uid, startedAt: { $gte: localMidnightUTC(linkStart, offset), $lt: localMidnightUTC(Habit.addDays(linkEnd, 1), offset) } })
     ]);
 
     // ---- Per-day buckets ----
@@ -87,7 +162,7 @@ router.get('/review', auth, async (req, res) => {
       const d = byDay[toLocalDateStr(x.createdAt, offset)];
       if (d) d.distractions++;
     });
-    habits.forEach(h => {
+    habits.filter(h => h.hasTarget()).forEach(h => {
       (h.completions || []).forEach(c => { if (byDay[c]) byDay[c].habitsCompleted++; });
     });
 
@@ -114,16 +189,27 @@ router.get('/review', auth, async (req, res) => {
     const habitRows = habits.map(h => {
       const done = days.filter(d => (h.completions || []).includes(d));
       const target = h.targetPerWeek >= 7 ? daysElapsed : h.targetPerWeek;
+      const logged = h.kind === 'check' ? [] : days.filter(d => h.values.has(d)).map(d => h.values.get(d));
       return {
         id: h._id,
         name: h.name,
         color: h.color,
+        kind: h.kind,
+        unit: h.unit,
+        goal: h.goal,
+        goalType: h.goalType,
+        area: h.area,
         targetPerWeek: h.targetPerWeek,
+        hasTarget: h.hasTarget(),
         days: days.map(d => (h.completions || []).includes(d)),
+        values: h.kind === 'check' ? null : days.map(d => (h.values.has(d) ? h.values.get(d) : null)),
+        average: logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length * 10) / 10 : null,
+        total: logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) * 100) / 100 : null,
         done: done.length,
-        rate: target ? Math.min(1, done.length / target) : 0
+        rate: h.hasTarget() && target ? Math.min(1, done.length / target) : null
       };
     });
+    const targetRows = habitRows.filter(h => h.hasTarget);
 
     // ---- Distraction reasons ----
     const reasonCounts = {};
@@ -141,7 +227,7 @@ router.get('/review', auth, async (req, res) => {
       sessions: sessions.length,
       tasksCompleted: completedTasks.length,
       distractions: distractions.length,
-      habitRate: habitRows.length ? Math.round(habitRows.reduce((s, h) => s + h.rate, 0) / habitRows.length * 100) : null,
+      habitRate: targetRows.length ? Math.round(targetRows.reduce((s, h) => s + h.rate, 0) / targetRows.length * 100) : null,
       followThrough: null,
       plannedDays: 0
     };
@@ -197,14 +283,24 @@ router.get('/review', auth, async (req, res) => {
         ? { icon: '🤝', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. You're doing what you say you'll do.` }
         : { icon: '🧭', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. Try planning fewer, more realistic items.` });
     }
-    const strongHabit = habitRows.filter(h => h.rate >= 1);
+    const strongHabit = targetRows.filter(h => h.rate >= 1);
     if (strongHabit.length) {
       insights.push({ icon: '🔥', text: `On track with ${strongHabit.length} habit${strongHabit.length > 1 ? 's' : ''}: ${strongHabit.map(h => h.name).join(', ')}.` });
     }
-    const weakHabit = habitRows.filter(h => h.rate < 0.5 && daysElapsed >= 3);
+    const weakHabit = targetRows.filter(h => h.rate < 0.5 && daysElapsed >= 3);
     if (weakHabit.length) {
       insights.push({ icon: '💡', text: `${weakHabit.map(h => h.name).join(', ')} slipped this week. Try pairing ${weakHabit.length > 1 ? 'them' : 'it'} with something you already do daily.` });
     }
+    // Links between tracked parts of life and how the day went
+    const perDay = {};
+    for (let d = linkStart; d <= linkEnd; d = Habit.addDays(d, 1)) perDay[d] = { followThrough: null, focusMinutes: 0 };
+    linkLogs.forEach(l => { if (perDay[l.date]) perDay[l.date].followThrough = DailyLog.followThrough(l); });
+    linkSessions.forEach(x => {
+      const d = perDay[toLocalDateStr(x.startedAt, offset)];
+      if (d) d.focusMinutes += Math.floor(x.duration / 60);
+    });
+    insights.push(...findLinks(habits, perDay, today).map(({ icon, text }) => ({ icon, text })));
+
     if (totals.focusMinutes > 0 && untrackedMinutes / totals.focusMinutes > 0.5) {
       insights.push({ icon: '🔗', text: `${minutes(untrackedMinutes)} of focus wasn't linked to a task. Pick a task before starting the timer to see where your time goes.` });
     }

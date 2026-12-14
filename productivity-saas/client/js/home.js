@@ -1,6 +1,6 @@
 /* =========================================================================
-   home.js: the Today page: the daily log (see today.js), what's due, habit
-   check-ins, and the headline scores with an explanation of each.
+   home.js: the Today page: the daily log (see today.js), what's due, today's
+   trackers (habits, numbers, ratings), and the headline scores.
    ========================================================================= */
 
 let scoreBreakdown = null;
@@ -88,7 +88,8 @@ function renderHome() {
 
     const sessions = todaysSessions();
     const focusMin = sessions.reduce((s, x) => s + Math.floor(x.duration / 60), 0);
-    const habitsDone = habits.filter(h => habitDoneOn(h, today)).length;
+    const targets = habits.filter(trackerHasTarget);
+    const habitsDone = targets.filter(h => habitDoneOn(h, today)).length;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
 
@@ -100,7 +101,7 @@ function renderHome() {
         remaining ? `${remaining} task${remaining === 1 ? '' : 's'} left${overdue.length ? ` (${overdue.length} overdue)` : ''}`
             : doneToday.length ? 'All tasks done 🎉' : 'Nothing due',
         `${formatMinutes(focusMin)} focused`,
-        habits.length ? `${habitsDone}/${habits.length} habits` : null
+        targets.length ? `${habitsDone}/${targets.length} goals hit` : null
     ].filter(Boolean);
     set('homeSummary', bits.join(' · '));
 
@@ -122,18 +123,26 @@ function renderHome() {
             : `<div class="empty-state small">${all.length ? 'Everything due today is in your plan 👌' : 'Nothing due today ✨'}</div>`;
     }
 
-    // Today's habits
+    // Today's trackers: tick habits, type numbers, tap a rating.
+    // Skip the redraw while a number box here has focus, so typing isn't lost.
     const habitsEl = document.getElementById('homeHabits');
-    if (habitsEl) {
-        habitsEl.innerHTML = habits.length ? habits.map(h => {
+    if (habitsEl && !habitsEl.contains(document.activeElement)) {
+        habitsEl.innerHTML = habits.length ? sortedTrackers().map(h => {
             const done = habitDoneOn(h, today);
-            return `
+            if (!h.kind || h.kind === 'check') return `
             <button class="mini-habit ${done ? 'done' : ''}" style="--habit-color:${esc(h.color)}" onclick="toggleHabitDate('${h._id}', '${today}')">
                 <span class="mini-habit-check">${done ? '✓' : ''}</span>
                 <span class="mini-habit-name">${esc(h.name)}</span>
                 <span class="mini-habit-streak">${h.streak ? `🔥 ${h.streak}` : ''}</span>
             </button>`;
-        }).join('') : `<div class="empty-state small">No habits yet. <a href="#" onclick="navigateTo('habits'); return false;">Add one</a></div>`;
+            const target = trackerHasTarget(h);
+            return `
+            <div class="mini-habit mini-measure ${done ? 'done' : ''}" style="--habit-color:${esc(h.color)}">
+                <span class="mini-habit-check" title="${target ? (done ? 'Goal hit' : esc(trackerGoalText(h))) : ''}">${done ? '✓' : ''}</span>
+                <span class="mini-habit-name" title="${esc(trackerGoalText(h))}">${esc(h.name)}</span>
+                ${trackerInputHtml(h, today, { compact: true })}
+            </div>`;
+        }).join('') : `<div class="empty-state small">Track sleep, mood, money, workouts… <a href="#" onclick="navigateTo('habits'); return false;">Pick what to track</a></div>`;
     }
 
     updateFocusTaskLabel();

@@ -59,7 +59,7 @@ function renderReview(r, isCurrent) {
         <div class="grid-4 mb-30">
             ${stat('Focus time', formatMinutes(r.totals.focusMinutes), deltaHtml(r.change.focusMinutes))}
             ${stat('Tasks completed', r.totals.tasksCompleted, deltaHtml(r.change.tasksCompleted))}
-            ${stat('Habit consistency', r.totals.habitRate === null ? '—' : r.totals.habitRate + '%', '<span class="delta">vs. your targets</span>')}
+            ${stat('Goals hit', r.totals.habitRate === null ? '—' : r.totals.habitRate + '%', '<span class="delta">habits &amp; trackers vs. targets</span>')}
             ${stat('Plan kept', r.totals.followThrough === null ? '—' : r.totals.followThrough + '%',
                 `<span class="delta">${r.totals.plannedDays ? `over ${r.totals.plannedDays} planned day${r.totals.plannedDays > 1 ? 's' : ''}` : 'plan your days on Today'}</span>`)}
         </div>
@@ -124,16 +124,25 @@ function renderReview(r, isCurrent) {
                 ${r.untrackedMinutes ? `<p class="hint">+ ${formatMinutes(r.untrackedMinutes)} of focus not linked to a task</p>` : ''}
             </div>
             <div class="card">
-                <h2 class="section-title">Habits</h2>
+                <h2 class="section-title">Tracking</h2>
                 ${r.habits.length ? `
                     <div class="review-habits">
-                        ${r.habits.map(h => `
+                        ${r.habits.map(h => {
+                            const kind = h.kind || 'check';
+                            const cells = kind === 'check' ? h.days.map(on => `<i class="${on ? 'on' : ''}"></i>`).join('')
+                                : h.values.map((v, i) => `<i class="${v === null ? '' : !h.hasTarget || h.days[i] ? 'on' : 'logged'}"
+                                    title="${v === null ? 'nothing recorded' : esc(formatTrackerValue(h, v))}"></i>`).join('');
+                            const summary = h.hasTarget ? `${Math.round(h.rate * 100)}%`
+                                : h.average === null ? '–' : `<span title="Average">${esc(kind === 'scale' ? fmtNum(h.average) + '/5' : formatTrackerValue(h, h.average))}</span>`;
+                            return `
                             <div class="review-habit" style="--habit-color:${esc(h.color)}">
-                                <span class="review-habit-name">${esc(h.name)}</span>
-                                <span class="review-habit-days">${h.days.map(on => `<i class="${on ? 'on' : ''}"></i>`).join('')}</span>
-                                <span class="review-habit-rate">${Math.round(h.rate * 100)}%</span>
-                            </div>`).join('')}
-                    </div>` : '<div class="empty-state small">No habits tracked</div>'}
+                                <span class="review-habit-name">${esc(h.name)}${kind === 'number' && h.total !== null ? ` <small>${esc(formatTrackerValue(h, h.total))} total</small>` : ''}</span>
+                                <span class="review-habit-days">${cells}</span>
+                                <span class="review-habit-rate">${summary}</span>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                    <p class="hint">% = days you hit it against your target. Ratings and goal-free numbers show the week's average.</p>` : '<div class="empty-state small">Nothing tracked yet</div>'}
             </div>
         </div>`;
 }
@@ -145,7 +154,9 @@ async function copyReviewSummary() {
         `Weekly review (${r.start} to ${r.end})`,
         `• Focus: ${formatMinutes(r.totals.focusMinutes)} across ${r.totals.sessions} sessions`,
         `• Tasks completed: ${r.totals.tasksCompleted}`,
-        r.totals.habitRate !== null ? `• Habit consistency: ${r.totals.habitRate}%` : null,
+        r.totals.habitRate !== null ? `• Goals hit: ${r.totals.habitRate}%` : null,
+        ...r.habits.filter(h => !h.hasTarget && h.average !== null)
+            .map(h => `• ${h.name}: ${h.kind === 'scale' ? fmtNum(h.average) + '/5' : formatTrackerValue(h, h.average)} average`),
         `• Distractions: ${r.totals.distractions}`,
         '',
         ...r.insights.map(i => `${i.icon} ${i.text}`)

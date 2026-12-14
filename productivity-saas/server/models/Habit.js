@@ -40,6 +40,26 @@ const habitSchema = new mongoose.Schema({
     default: '#8b5cf6',
     match: /^#[0-9a-fA-F]{6}$/
   },
+  // What is being tracked:
+  //   check  - a yes/no habit ("Exercise")
+  //   number - an amount per day ("Sleep 7.5 h", "Spent ₹420"), optional daily goal
+  //   scale  - a 1-5 rating ("Mood", "Energy")
+  kind: {
+    type: String,
+    enum: ['check', 'number', 'scale'],
+    default: 'check'
+  },
+  unit: { type: String, default: '', trim: true, maxlength: 20 },
+  // Daily goal for number trackers; null means "just record it"
+  goal: { type: Number, default: null, min: -1e7, max: 1e7 },
+  goalType: { type: String, enum: ['atLeast', 'atMost'], default: 'atLeast' },
+  area: {
+    type: String,
+    enum: ['health', 'mind', 'growth', 'money', 'people', 'other'],
+    default: 'other'
+  },
+  // Recorded values for number/scale trackers: local date -> value
+  values: { type: Map, of: Number, default: {} },
   // How many days per week the user aims for (7 = every day)
   targetPerWeek: {
     type: Number,
@@ -47,7 +67,8 @@ const habitSchema = new mongoose.Schema({
     min: 1,
     max: 7
   },
-  // Full completion history: local dates, 'YYYY-MM-DD', sorted ascending
+  // Days that count as "done": check-ins, or days a number tracker met its goal.
+  // Local dates, 'YYYY-MM-DD', sorted ascending
   completions: {
     type: [String],
     default: []
@@ -67,10 +88,53 @@ habitSchema.index({ user: 1, createdAt: -1 });
 habitSchema.statics.isValidDate = (s) => typeof s === 'string' && DATE_RE.test(s);
 
 /**
+ * Whether this tracker has something to hit (and so a streak, a completion
+ * rate and a share of the productivity score). Ratings and goal-less numbers
+ * are just measurements.
+ */
+habitSchema.methods.hasTarget = function() {
+  return this.kind === 'check' || (this.kind === 'number' && this.goal !== null && this.goal !== undefined);
+};
+
+habitSchema.methods.meetsGoal = function(value) {
+  if (this.kind !== 'number' || value === null || value === undefined || this.goal === null || this.goal === undefined) return false;
+  return this.goalType === 'atMost' ? value <= this.goal : value >= this.goal;
+};
+
+// For number trackers, "done" days follow from the recorded values
+habitSchema.methods.deriveCompletions = function() {
+  if (this.kind === 'check') return;
+  if (!this.hasTarget()) { this.completions = []; return; }
+  const days = [];
+  for (const [date, value] of this.values) if (this.meetsGoal(value)) days.push(date);
+  this.completions = days;
+};
+
+/**
+ * Record (or clear, with null) the value for a day. Scale values are whole
+ * numbers 1-5. Returns an error message, or null when it worked.
+ */
+habitSchema.methods.setValue = function(dateStr, value, today) {
+  if (this.kind === 'check') return 'This tracker is a yes/no habit; use toggle';
+  if (value === null || value === undefined || value === '') {
+    this.values.delete(dateStr);
+  } else {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 'Value must be a number';
+    if (this.kind === 'scale' && !(Number.isInteger(n) && n >= 1 && n <= 5)) return 'Rating must be a whole number from 1 to 5';
+    if (Math.abs(n) > 1e7) return 'Value is too large';
+    this.values.set(dateStr, Math.round(n * 100) / 100);
+  }
+  this.recompute(today);
+  return null;
+};
+
+/**
  * Older habits only stored a streak and a last-completed date. Rebuild the
  * history they imply (streak consecutive days ending on lastCompletedDate).
  */
 habitSchema.methods.migrateLegacy = function() {
+  if (this.kind !== 'check') return false;
   if (this.completions.length > 0 || !this.lastCompletedDate) return false;
   const last = new Date(this.lastCompletedDate).toISOString().slice(0, 10);
   const n = Math.max(1, this.streak || 1);
@@ -88,6 +152,7 @@ habitSchema.methods.migrateLegacy = function() {
  *   the current week counts once the target is reached and never breaks it.
  */
 habitSchema.methods.recompute = function(today) {
+  this.deriveCompletions();
   const days = [...new Set(this.completions)].filter(d => DATE_RE.test(d)).sort();
   this.completions = days;
   this.lastCompletedDate = days.length ? new Date(days[days.length - 1] + 'T12:00:00Z') : null;

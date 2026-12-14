@@ -1330,8 +1330,8 @@
                 <span class="sidebar-label">Tasks</span>
             </a>
             <a href="#" class="sidebar-item" data-page="habits">
-                <span class="sidebar-icon">🔁</span>
-                <span class="sidebar-label">Habits</span>
+                <span class="sidebar-icon">🌱</span>
+                <span class="sidebar-label">Track</span>
             </a>
             <a href="#" class="sidebar-item" data-page="pomodoro">
                 <span class="sidebar-icon">⏳</span>
@@ -1396,7 +1396,7 @@
                             <div id="homeTodayTasks"></div>
                         </div>
                         <div class="card">
-                            <h2 class="section-title">Habits</h2>
+                            <h2 class="section-title section-title-row">Track today <button class="link-btn" onclick="navigateTo('habits')">Manage</button></h2>
                             <div id="homeHabits" class="mini-habits"></div>
                         </div>
                     </div>
@@ -1441,27 +1441,18 @@
                 <div id="taskBoardView" class="task-board hidden"></div>
             </div>
 
-            <!-- HABITS PAGE -->
+            <!-- TRACK PAGE (habits, numbers, ratings) -->
             <div id="page-habits" class="page-content hidden">
-                <div class="card mb-30">
-                    <div class="habit-form">
-                        <input type="text" class="input" id="habitName" placeholder="New habit, e.g. Read 10 pages"
-                               onkeydown="if(event.key==='Enter') addHabit()">
-                        <select class="input" id="habitTarget" aria-label="How often">
-                            <option value="7">Every day</option>
-                            <option value="6">6× per week</option>
-                            <option value="5">5× per week</option>
-                            <option value="4">4× per week</option>
-                            <option value="3">3× per week</option>
-                            <option value="2">2× per week</option>
-                            <option value="1">1× per week</option>
-                        </select>
-                        <button class="btn" onclick="addHabit()">Add Habit</button>
+                <div class="card mb-30 track-intro">
+                    <div class="section-title-row">
+                        <h2 class="section-title">What do you want to keep track of?</h2>
+                        <button class="btn btn-small" onclick="openHabitModal()">+ New tracker</button>
                     </div>
-                    <p class="hint">Missed a day? Click any of the last 7 days on a habit to fill it in.</p>
+                    <p class="hint">Habits, numbers (sleep, water, money, screen time) and 1–5 ratings (mood, energy). Tap a suggestion to add it:</p>
+                    <div class="tpl-chips" id="trackerTemplates"></div>
                 </div>
 
-                <div class="grid-3" id="habitsList"></div>
+                <div id="habitsList"></div>
             </div>
 
             <!-- WEEKLY REVIEW PAGE -->
@@ -1815,7 +1806,7 @@
         const titles = {
             home: 'Today',
             tasks: 'Tasks',
-            habits: 'Habits',
+            habits: 'Track',
             review: 'Insights',
             pomodoro: 'Focus',
             notes: 'Notes'

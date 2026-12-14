@@ -266,7 +266,7 @@ const PAGE_KEYS = { '1': 'home', '2': 'tasks', '3': 'habits', '4': 'pomodoro', '
 
 function showShortcutHelp() {
     const rows = [
-        ['1 – 6', 'Switch page (Today, Tasks, Habits, Focus, Notes, Insights)'],
+        ['1 – 6', 'Switch page (Today, Tasks, Track, Focus, Notes, Insights)'],
         ['N', 'New task'],
         ['/', 'Search tasks / notes'],
         ['B', 'Toggle list / board view on Tasks'],

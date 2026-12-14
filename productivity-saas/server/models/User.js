@@ -154,12 +154,15 @@ userSchema.methods.calculateProductivityBreakdown = async function(localToday, o
   const FocusSession = require('./FocusSession');
   const Distraction = require('./Distraction');
 
-  const [tasks, habits, sessions, distractions] = await Promise.all([
+  const [tasks, allHabits, sessions, distractions] = await Promise.all([
     Task.find({ user: this._id, createdAt: { $gte: weekStart } }),
     Habit.find({ user: this._id }),
     FocusSession.find({ user: this._id, startedAt: { $gte: weekStart } }),
     Distraction.find({ user: this._id, createdAt: { $gte: weekStart } })
   ]);
+
+  // Only trackers with something to hit count (not mood ratings and the like)
+  const habits = allHabits.filter(h => h.hasTarget());
 
   if (tasks.length === 0 && sessions.length === 0 && habits.length === 0) {
     return { score: 0, parts: [], empty: true };
