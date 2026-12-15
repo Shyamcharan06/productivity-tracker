@@ -13,9 +13,9 @@ let dayLogSaveChain = Promise.resolve();
 let reflectionTimer = null;
 
 const PLAN_STATUS = {
-    done: { icon: '✓', label: 'Done' },
-    partial: { icon: '½', label: 'Partly' },
-    skipped: { icon: '✗', label: "Didn't" }
+    done: { icon: 'check', label: 'Done' },
+    partial: { icon: 'half', label: 'Partly' },
+    skipped: { icon: 'x', label: "Didn't" }
 };
 
 function followThroughOf(log) {
@@ -189,24 +189,24 @@ function renderDayLog() {
 
     const planRows = dayLog.plan.map((item, i) => `
         <div class="plan-item status-${item.status}">
-            <span class="plan-text">${item.task ? '<span title="Linked to a task">🔗</span> ' : ''}${esc(item.text)}</span>
+            <span class="plan-text">${item.task ? `<span class="linked" title="Linked to a task">${icon('link')}</span>` : ''}${esc(item.text)}</span>
             <div class="plan-status" role="group" aria-label="How did it go?">
                 ${Object.entries(PLAN_STATUS).map(([key, s]) => `
                     <button class="ps-btn ps-${key} ${item.status === key ? 'on' : ''}" title="${s.label}" aria-pressed="${item.status === key}"
-                        ${isFuture ? 'disabled' : ''} onclick="setPlanStatus(${i}, '${key}')">${s.icon}</button>`).join('')}
+                        ${isFuture ? 'disabled' : ''} onclick="setPlanStatus(${i}, '${key}')">${icon(s.icon)}</button>`).join('')}
             </div>
-            <button class="icon-btn" title="Remove" aria-label="Remove" onclick="removePlanItem(${i})">×</button>
+            <button class="icon-btn" title="Remove" aria-label="Remove" onclick="removePlanItem(${i})">${icon('x')}</button>
         </div>`).join('');
 
     const autoRows = [
-        ...act.doneTasks.map(t => `<div class="did-item auto">✅ ${esc(t.title)}</div>`),
-        ...act.doneHabits.map(h => `<div class="did-item auto">🔁 ${esc(h.name)}</div>`),
-        ...act.measured.map(h => `<div class="did-item auto">📏 ${esc(h.name)}: ${esc(formatTrackerValue(h, trackerValue(h, date)))}${habitDoneOn(h, date) ? ' ✓' : ''}</div>`),
-        act.sessions.length ? `<div class="did-item auto">⏳ ${formatMinutes(act.minutes)} focused · ${act.sessions.length} session${act.sessions.length === 1 ? '' : 's'}</div>` : ''
+        ...act.doneTasks.map(t => `<div class="did-item auto">${icon('tasks')}<span>${esc(t.title)}</span></div>`),
+        ...act.doneHabits.map(h => `<div class="did-item auto">${icon('repeat')}<span>${esc(h.name)}</span></div>`),
+        ...act.measured.map(h => `<div class="did-item auto">${icon('gauge')}<span>${esc(h.name)}: ${esc(formatTrackerValue(h, trackerValue(h, date)))}${habitDoneOn(h, date) ? ' · goal hit' : ''}</span></div>`),
+        act.sessions.length ? `<div class="did-item auto">${icon('timer')}<span>${formatMinutes(act.minutes)} focused · ${act.sessions.length} session${act.sessions.length === 1 ? '' : 's'}</span></div>` : ''
     ].join('');
     const extraRows = dayLog.extra.map((x, i) => `
-        <div class="did-item">➕ ${esc(x.text)}
-            <button class="icon-btn" title="Remove" aria-label="Remove" onclick="removeExtraItem(${i})">×</button></div>`).join('');
+        <div class="did-item">${icon('plus')}<span>${esc(x.text)}</span>
+            <button class="icon-btn" title="Remove" aria-label="Remove" onclick="removeExtraItem(${i})">${icon('x')}</button></div>`).join('');
 
     const strip = Array.from({ length: 14 }, (_, k) => addDaysStr(today, k - 13)).map(day => {
         const v = date === day ? ft : dayLogHistory[day];
@@ -220,12 +220,12 @@ function renderDayLog() {
 
     el.innerHTML = `
         <div class="daylog-head">
-            <button class="icon-btn" onclick="changeLogDay(-1)" aria-label="Previous day">‹</button>
+            <button class="icon-btn" onclick="changeLogDay(-1)" aria-label="Previous day">${icon('chevron-left')}</button>
             <div class="daylog-title">
                 <h2>${dayName}</h2>
                 <small>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}</small>
             </div>
-            <button class="icon-btn" onclick="changeLogDay(1)" aria-label="Next day" ${date >= addDaysStr(today, 1) ? 'disabled' : ''}>›</button>
+            <button class="icon-btn" onclick="changeLogDay(1)" aria-label="Next day" ${date >= addDaysStr(today, 1) ? 'disabled' : ''}>${icon('chevron-right')}</button>
             <div class="daylog-score ${followClass(ft)}" title="Share of your plan you kept">
                 ${ft === null ? '—' : ft + '%'}<small>follow-through</small>
             </div>
@@ -264,4 +264,5 @@ function renderHomeFollowThrough() {
     const v = dayLog && dayLog.date === todayStr() ? followThroughOf(dayLog) : dayLogHistory[todayStr()];
     el.textContent = v === null || v === undefined ? '—' : v + '%';
     el.className = 'stat-value ' + followClass(v);
+    setKpiBar(el, v, followClass(v));
 }

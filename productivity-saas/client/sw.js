@@ -1,11 +1,13 @@
 /* Service worker: makes the app installable and lets the shell load offline.
    API requests always go to the network: data is never served stale. */
 
-const CACHE = 'pt-shell-v4';
+const CACHE = 'pt-shell-v5';
 const SHELL = [
     './',
     './index.html',
     './css/features.css',
+    './css/theme.css',
+    './js/icons.js',
     './js/core.js',
     './js/tasks.js',
     './js/habits.js',

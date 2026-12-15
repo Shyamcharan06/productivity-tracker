@@ -81,7 +81,7 @@ function findLinks(trackers, perDay, today) {
       if (Math.abs(a - b) < m.min) return;
       links.push({
         strength: Math.abs(a - b) / (m.key === 'followThrough' ? 100 : Math.max(a, b, 1)),
-        icon: a > b ? '🔗' : '🔀',
+        icon: a > b ? 'trending-up' : 'trending-down',
         text: `On days ${label}, you ${m.say(a)}, against ${m.other(b)} on other days.`
       });
     });
@@ -250,46 +250,47 @@ router.get('/review', auth, async (req, res) => {
     };
 
     // ---- Insights ----
+    // Each insight names an icon from the client's icon set (js/icons.js)
     const insights = [];
     const dayList = Object.values(byDay);
     const best = dayList.reduce((a, b) => (b.focusMinutes > a.focusMinutes ? b : a), dayList[0]);
     if (best.focusMinutes > 0) {
       const dow = DAY_NAMES[new Date(best.date + 'T00:00:00Z').getUTCDay()];
-      insights.push({ icon: '🏆', text: `Your best day was ${dow}, with ${minutes(best.focusMinutes)} of focus.` });
+      insights.push({ icon: 'trophy', text: `Your best day was ${dow}, with ${minutes(best.focusMinutes)} of focus.` });
     }
     if (change.focusMinutes !== null && previous.focusMinutes > 0 && Math.abs(change.focusMinutes) >= 10) {
       insights.push(change.focusMinutes > 0
-        ? { icon: '📈', text: `Focus time is up ${change.focusMinutes}% on the week before.` }
-        : { icon: '📉', text: `Focus time is down ${Math.abs(change.focusMinutes)}% on the week before.` });
+        ? { icon: 'trending-up', text: `Focus time is up ${change.focusMinutes}% on the week before.` }
+        : { icon: 'trending-down', text: `Focus time is down ${Math.abs(change.focusMinutes)}% on the week before.` });
     }
     const peakHour = focusByHour.indexOf(Math.max(...focusByHour));
     if (focusByHour[peakHour] > 0) {
-      insights.push({ icon: '⏰', text: `You focus most around ${hourLabel(peakHour)}. Consider protecting that slot for your hardest task.` });
+      insights.push({ icon: 'clock', text: `You focus most around ${hourLabel(peakHour)}. Consider protecting that slot for your hardest task.` });
     }
     const worstHour = distractionsByHour.indexOf(Math.max(...distractionsByHour));
     if (distractionsByHour[worstHour] >= 3) {
-      insights.push({ icon: '⚠️', text: `Distractions peak around ${hourLabel(worstHour)} (${distractionsByHour[worstHour]} logged).` });
+      insights.push({ icon: 'alert', text: `Distractions peak around ${hourLabel(worstHour)} (${distractionsByHour[worstHour]} logged).` });
     }
     if (topDistractions[0] && topDistractions[0].count >= 3) {
-      insights.push({ icon: '🎯', text: `Most common distraction: "${topDistractions[0].reason}" (${topDistractions[0].count}×).` });
+      insights.push({ icon: 'target', text: `Most common distraction: "${topDistractions[0].reason}" (${topDistractions[0].count}×).` });
     }
     const overEstimate = topTasks.filter(t => t.estimatedMinutes && t.minutes > t.estimatedMinutes * 1.25);
     if (overEstimate.length) {
       const t = overEstimate[0];
-      insights.push({ icon: '⏳', text: `"${t.title}" took ${minutes(t.minutes)} against a ${t.estimatedMinutes}-minute estimate.` });
+      insights.push({ icon: 'timer', text: `"${t.title}" took ${minutes(t.minutes)} against a ${t.estimatedMinutes}-minute estimate.` });
     }
     if (totals.followThrough !== null) {
       insights.push(totals.followThrough >= 80
-        ? { icon: '🤝', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. You're doing what you say you'll do.` }
-        : { icon: '🧭', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. Try planning fewer, more realistic items.` });
+        ? { icon: 'check-circle', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. You're doing what you say you'll do.` }
+        : { icon: 'compass', text: `You kept ${totals.followThrough}% of what you planned across ${totals.plannedDays} day${totals.plannedDays > 1 ? 's' : ''}. Try planning fewer, more realistic items.` });
     }
     const strongHabit = targetRows.filter(h => h.rate >= 1);
     if (strongHabit.length) {
-      insights.push({ icon: '🔥', text: `On track with ${strongHabit.length} habit${strongHabit.length > 1 ? 's' : ''}: ${strongHabit.map(h => h.name).join(', ')}.` });
+      insights.push({ icon: 'flame', text: `On track with ${strongHabit.length} habit${strongHabit.length > 1 ? 's' : ''}: ${strongHabit.map(h => h.name).join(', ')}.` });
     }
     const weakHabit = targetRows.filter(h => h.rate < 0.5 && daysElapsed >= 3);
     if (weakHabit.length) {
-      insights.push({ icon: '💡', text: `${weakHabit.map(h => h.name).join(', ')} slipped this week. Try pairing ${weakHabit.length > 1 ? 'them' : 'it'} with something you already do daily.` });
+      insights.push({ icon: 'lightbulb', text: `${weakHabit.map(h => h.name).join(', ')} slipped this week. Try pairing ${weakHabit.length > 1 ? 'them' : 'it'} with something you already do daily.` });
     }
     // Links between tracked parts of life and how the day went
     const perDay = {};
@@ -302,10 +303,10 @@ router.get('/review', auth, async (req, res) => {
     insights.push(...findLinks(habits, perDay, today).map(({ icon, text }) => ({ icon, text })));
 
     if (totals.focusMinutes > 0 && untrackedMinutes / totals.focusMinutes > 0.5) {
-      insights.push({ icon: '🔗', text: `${minutes(untrackedMinutes)} of focus wasn't linked to a task. Pick a task before starting the timer to see where your time goes.` });
+      insights.push({ icon: 'link', text: `${minutes(untrackedMinutes)} of focus wasn't linked to a task. Pick a task before starting the timer to see where your time goes.` });
     }
     if (!insights.length) {
-      insights.push({ icon: '🌱', text: 'Not much data for this week yet. Complete a few focus sessions and habits to get insights.' });
+      insights.push({ icon: 'leaf', text: 'Not much data for this week yet. Complete a few focus sessions and habits to get insights.' });
     }
 
     res.json({

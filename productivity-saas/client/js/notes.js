@@ -24,7 +24,7 @@ function renderNotes() {
     const list = filteredNotes();
 
     if (!notes.length) {
-        el.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div>No notes yet.<br><small>Notes support **bold**, *italic*, lists, and checklists: <code>- [ ] item</code></small></div>';
+        el.innerHTML = '<div class="empty-state"><div class="empty-icon">' + icon('notes') + '</div>No notes yet.<br><small>Notes support **bold**, *italic*, lists, and checklists: <code>- [ ] item</code></small></div>';
         return;
     }
     if (!list.length) {
@@ -40,9 +40,9 @@ function renderNotes() {
             <div class="note-head">
                 <h3>${highlight(esc(note.title), noteSearch)}</h3>
                 <div class="note-actions">
-                    <button class="icon-btn ${note.pinned ? 'active' : ''}" title="${note.pinned ? 'Unpin' : 'Pin to top'}" onclick="toggleNotePin('${note._id}')">📌</button>
-                    <button class="icon-btn" title="Edit" onclick="openNoteModal('${note._id}')">✎</button>
-                    <button class="icon-btn" title="Delete" onclick="deleteNote('${note._id}')">🗑️</button>
+                    <button class="icon-btn ${note.pinned ? 'active' : ''}" title="${note.pinned ? 'Unpin' : 'Pin to top'}" onclick="toggleNotePin('${note._id}')">${icon('pin')}</button>
+                    <button class="icon-btn" title="Edit" onclick="openNoteModal('${note._id}')">${icon('pencil')}</button>
+                    <button class="icon-btn" title="Delete" onclick="deleteNote('${note._id}')">${icon('trash')}</button>
                 </div>
             </div>
             <div class="note-body md">${highlight(renderMarkdown(note.content, { checkboxHandler: `toggleNoteCheckbox.bind(null, '${note._id}')` }), noteSearch)}</div>

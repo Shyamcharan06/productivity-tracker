@@ -67,10 +67,10 @@ function renderReview(r, isCurrent) {
         <div class="card mb-30">
             <div class="review-card-head">
                 <h2 class="section-title">Insights</h2>
-                <button class="btn btn-secondary btn-small" onclick="copyReviewSummary()">📋 Copy summary</button>
+                <button class="btn btn-secondary btn-small" onclick="copyReviewSummary()">${icon('clipboard')}Copy summary</button>
             </div>
             <div class="insight-list">
-                ${r.insights.map(i => `<div class="insight-line"><span>${i.icon}</span><p>${esc(i.text)}</p></div>`).join('')}
+                ${r.insights.map(i => `<div class="insight-line"><span class="insight-icon">${icon(i.icon) || icon('lightbulb')}</span><p>${esc(i.text)}</p></div>`).join('')}
             </div>
         </div>
 
@@ -86,7 +86,7 @@ function renderReview(r, isCurrent) {
                             <div class="day-bar-value">${d.focusMinutes ? formatMinutes(d.focusMinutes) : ''}</div>
                             <div class="day-bar-track"><span style="height:${d.focusMinutes / maxDay * 100}%"></span></div>
                             <div class="day-bar-label">${dt.toLocaleDateString(undefined, { weekday: 'short' })}</div>
-                            <div class="day-bar-sub">${d.tasksCompleted ? `✅${d.tasksCompleted}` : ''} ${d.habitsCompleted ? `🔁${d.habitsCompleted}` : ''}</div>
+                            <div class="day-bar-sub">${d.tasksCompleted ? `<span title="Tasks completed">${icon('check')}${d.tasksCompleted}</span>` : ''} ${d.habitsCompleted ? `<span title="Goals hit">${icon('target')}${d.habitsCompleted}</span>` : ''}</div>
                         </div>`;
                     }).join('')}
                 </div>
@@ -105,7 +105,7 @@ function renderReview(r, isCurrent) {
                 <h2 class="section-title" style="margin-top:24px">Top distractions</h2>
                 ${r.topDistractions.length ? r.topDistractions.map(d => `
                     <div class="stat-row"><span class="stat-row-label">${esc(d.reason)}</span><span class="stat-row-value">${d.count}×</span></div>`).join('')
-                    : '<div class="empty-state small">No distractions logged 🎯</div>'}
+                    : '<div class="empty-state small">No distractions logged</div>'}
             </div>
         </div>
 
@@ -120,7 +120,7 @@ function renderReview(r, isCurrent) {
                             ${t.estimatedMinutes ? `<i style="left:${t.estimatedMinutes / maxTask * 100}%" title="Estimate"></i>` : ''}
                         </div>
                     </div>`).join('')
-                    : '<div class="empty-state small">No focus time linked to tasks yet. Press ▶ on a task to start a session for it.</div>'}
+                    : '<div class="empty-state small">No focus time linked to tasks yet. Use the play button on a task to start a session for it.</div>'}
                 ${r.untrackedMinutes ? `<p class="hint">+ ${formatMinutes(r.untrackedMinutes)} of focus not linked to a task</p>` : ''}
             </div>
             <div class="card">
@@ -159,7 +159,7 @@ async function copyReviewSummary() {
             .map(h => `• ${h.name}: ${h.kind === 'scale' ? fmtNum(h.average) + '/5' : formatTrackerValue(h, h.average)} average`),
         `• Distractions: ${r.totals.distractions}`,
         '',
-        ...r.insights.map(i => `${i.icon} ${i.text}`)
+        ...r.insights.map(i => `- ${i.text}`)
     ].filter(l => l !== null);
     try {
         await navigator.clipboard.writeText(lines.join('\n'));

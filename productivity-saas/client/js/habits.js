@@ -43,7 +43,7 @@ function habitHeatmapHtml(habit) {
             const future = ds > today;
             const on = set.has(ds);
             cells += `<div class="hh-cell ${on ? 'on' : ''} ${future ? 'future' : ''} ${ds === today ? 'today' : ''}"
-                style="grid-column:${w + 1};grid-row:${d + 1}" title="${ds}${on ? ' ✓' : ''}"></div>`;
+                style="grid-column:${w + 1};grid-row:${d + 1}" title="${ds}${on ? ' (done)' : ''}"></div>`;
         }
     }
     return `<div class="habit-heatmap" style="--habit-color:${esc(habit.color)}">${cells}</div>`;
@@ -52,27 +52,27 @@ function habitHeatmapHtml(habit) {
 // ---------- Tracker types: habits, numbers, ratings ----------
 
 const TRACKER_AREAS = {
-    health: { label: 'Health', icon: '💪' },
-    mind: { label: 'Mind', icon: '🧠' },
-    growth: { label: 'Study & work', icon: '📚' },
-    money: { label: 'Money', icon: '💰' },
-    people: { label: 'People', icon: '👥' },
-    other: { label: 'Other', icon: '✨' }
+    health: { label: 'Health', icon: 'heart' },
+    mind: { label: 'Mind', icon: 'leaf' },
+    growth: { label: 'Study & work', icon: 'book' },
+    money: { label: 'Money', icon: 'wallet' },
+    people: { label: 'People', icon: 'users' },
+    other: { label: 'Other', icon: 'circle' }
 };
-const SCALE_FACES = ['😞', '😕', '😐', '🙂', '😄'];
+const SCALE_LABELS = ['Very low', 'Low', 'Okay', 'Good', 'Great'];
 
 // One-click starting points covering the main parts of life
 const TRACKER_TEMPLATES = [
-    { icon: '😴', name: 'Sleep', kind: 'number', unit: 'h', goal: 7, goalType: 'atLeast', area: 'health', color: '#6366f1' },
-    { icon: '💧', name: 'Water', kind: 'number', unit: 'glasses', goal: 8, goalType: 'atLeast', area: 'health', color: '#06b6d4' },
-    { icon: '🏃', name: 'Exercise', kind: 'check', targetPerWeek: 4, area: 'health', color: '#10b981' },
-    { icon: '🙂', name: 'Mood', kind: 'scale', area: 'mind', color: '#f59e0b' },
-    { icon: '⚡', name: 'Energy', kind: 'scale', area: 'mind', color: '#84cc16' },
-    { icon: '🧘', name: 'Meditate', kind: 'check', targetPerWeek: 7, area: 'mind', color: '#8b5cf6' },
-    { icon: '📱', name: 'Screen time', kind: 'number', unit: 'h', goal: 3, goalType: 'atMost', area: 'mind', color: '#ef4444' },
-    { icon: '📖', name: 'Reading', kind: 'number', unit: 'pages', goal: 10, goalType: 'atLeast', area: 'growth', color: '#3b82f6' },
-    { icon: '💸', name: 'Spending', kind: 'number', unit: '₹', goal: 500, goalType: 'atMost', area: 'money', color: '#ec4899' },
-    { icon: '📞', name: 'Called family or friends', kind: 'check', targetPerWeek: 2, area: 'people', color: '#f59e0b' }
+    { icon: 'moon', name: 'Sleep', kind: 'number', unit: 'h', goal: 7, goalType: 'atLeast', area: 'health', color: '#6366f1' },
+    { icon: 'droplet', name: 'Water', kind: 'number', unit: 'glasses', goal: 8, goalType: 'atLeast', area: 'health', color: '#06b6d4' },
+    { icon: 'activity', name: 'Exercise', kind: 'check', targetPerWeek: 4, area: 'health', color: '#10b981' },
+    { icon: 'smile', name: 'Mood', kind: 'scale', area: 'mind', color: '#f59e0b' },
+    { icon: 'zap', name: 'Energy', kind: 'scale', area: 'mind', color: '#84cc16' },
+    { icon: 'leaf', name: 'Meditate', kind: 'check', targetPerWeek: 7, area: 'mind', color: '#8b5cf6' },
+    { icon: 'phone', name: 'Screen time', kind: 'number', unit: 'h', goal: 3, goalType: 'atMost', area: 'mind', color: '#ef4444' },
+    { icon: 'book', name: 'Reading', kind: 'number', unit: 'pages', goal: 10, goalType: 'atLeast', area: 'growth', color: '#3b82f6' },
+    { icon: 'wallet', name: 'Spending', kind: 'number', unit: '₹', goal: 500, goalType: 'atMost', area: 'money', color: '#ec4899' },
+    { icon: 'call', name: 'Called family or friends', kind: 'check', targetPerWeek: 2, area: 'people', color: '#f59e0b' }
 ];
 
 // Grouped by part of life (Health, Mind, ...), oldest first within each
@@ -103,7 +103,7 @@ function fmtNum(n) {
 
 function formatTrackerValue(h, v, { short = false } = {}) {
     if (v === null) return '';
-    if (h.kind === 'scale') return short ? SCALE_FACES[v - 1] : `${SCALE_FACES[v - 1]} ${v}/5`;
+    if (h.kind === 'scale') return short ? String(v) : `${v}/5`;
     if (short) return fmtNum(v);
     return h.unit === '₹' || h.unit === '$' ? `${h.unit}${fmtNum(v)}` : `${fmtNum(v)}${h.unit ? ' ' + h.unit : ''}`;
 }
@@ -125,13 +125,13 @@ function trackerAverage(h, n = 7) {
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
 
-// The input for one day's value: a number box, or five faces for ratings
+// The input for one day's value: a number box, or 1-5 buttons for ratings
 function trackerInputHtml(h, dateStr, { compact = false } = {}) {
     const v = trackerValue(h, dateStr);
     if (h.kind === 'scale') {
         return `<div class="scale-input ${compact ? 'compact' : ''}" role="group" aria-label="${esc(h.name)} rating">
-            ${SCALE_FACES.map((face, i) => `<button class="scale-btn ${v === i + 1 ? 'on' : ''}" aria-pressed="${v === i + 1}"
-                title="${i + 1}/5" onclick="setTrackerValue('${h._id}', '${dateStr}', ${v === i + 1 ? 'null' : i + 1})">${face}</button>`).join('')}
+            ${SCALE_LABELS.map((label, i) => `<button class="scale-btn ${v === i + 1 ? 'on' : ''}" aria-pressed="${v === i + 1}"
+                title="${i + 1}/5 · ${label}" onclick="setTrackerValue('${h._id}', '${dateStr}', ${v === i + 1 ? 'null' : i + 1})">${i + 1}</button>`).join('')}
         </div>`;
     }
     return `<label class="value-input ${compact ? 'compact' : ''} ${trackerMeetsGoal(h, v) ? 'met' : ''}">
@@ -168,15 +168,15 @@ function trackerCardHtml(h, today, last7) {
         <div class="habit-head">
             <span class="habit-dot"></span>
             <div class="habit-name" title="${esc(h.description)}">${esc(h.name)}</div>
-            <span class="area-tag" title="${TRACKER_AREAS[h.area || 'other'].label}">${TRACKER_AREAS[h.area || 'other'].icon}</span>
-            <button class="icon-btn" title="Edit" aria-label="Edit ${esc(h.name)}" onclick="openHabitModal('${h._id}')">✎</button>
+            <span class="area-tag" title="${TRACKER_AREAS[h.area || 'other'].label}">${icon(TRACKER_AREAS[h.area || 'other'].icon)}</span>
+            <button class="icon-btn" title="Edit" aria-label="Edit ${esc(h.name)}" onclick="openHabitModal('${h._id}')">${icon('pencil')}</button>
         </div>
         <div class="habit-target">${trackerGoalText(h)}</div>`;
 
     const stats = target ? `
         <div class="habit-streak">
             <div class="streak-display">${h.streak || 0}<small> ${unit}${h.streak === 1 ? '' : 's'}</small></div>
-            <div class="habit-sub">🔥 streak · best ${h.longestStreak || 0}</div>
+            <div class="habit-sub">${icon('flame')} streak · best ${h.longestStreak || 0}</div>
         </div>
         <div class="habit-rate" title="Days you hit it over the last 30, against your target">
             <div class="rate-ring" style="--p:${rate}"><span>${rate}%</span></div>
@@ -195,7 +195,7 @@ function trackerCardHtml(h, today, last7) {
             <div class="habit-body">
                 <button class="habit-check ${doneToday ? 'done' : ''}" aria-pressed="${doneToday}"
                         title="${doneToday ? 'Undo today' : 'Mark done for today'}"
-                        onclick="toggleHabitDate('${h._id}', '${today}')">${doneToday ? '✓' : ''}</button>
+                        onclick="toggleHabitDate('${h._id}', '${today}')">${doneToday ? icon('check') : ''}</button>
                 ${stats}
             </div>
             <div class="habit-week">
@@ -242,12 +242,12 @@ function renderHabits() {
     if (tplEl) {
         const left = TRACKER_TEMPLATES.filter(t => !have.has(t.name.toLowerCase()));
         tplEl.innerHTML = left.map(t => `
-            <button class="tpl-chip" onclick="addTrackerTemplate('${t.name}')" title="Add ${t.name}">${t.icon} ${t.name}</button>`).join('');
+            <button class="tpl-chip" onclick="addTrackerTemplate('${t.name}')" title="Add ${t.name}">${icon(t.icon)}${t.name}</button>`).join('');
     }
 
     if (!habits.length) {
         el.innerHTML = `<div class="empty-state">
-            <div class="empty-icon">🌱</div>Nothing tracked yet.<br>
+            <div class="empty-icon">${icon('track')}</div>Nothing tracked yet.<br>
             <small>Pick a few things above (sleep, mood, money, exercise) or make your own. Start with 2 or 3.</small></div>`;
         return;
     }
@@ -278,8 +278,8 @@ async function setTrackerValue(id, dateStr, raw) {
         renderHabitViews();
         if (data.met && !wasMet && dateStr === todayStr()) {
             toast([3, 7, 14, 21, 30, 50, 100, 365].includes(h.streak)
-                ? `🔥 ${h.streak}-${h.targetPerWeek >= 7 ? 'day' : 'week'} streak on “${h.name}”!`
-                : `✓ ${h.name} goal hit for today`, 'success');
+                ? `${h.streak}-${h.targetPerWeek >= 7 ? 'day' : 'week'} streak on “${h.name}”`
+                : `${h.name}: goal hit for today`, 'success');
         }
     } catch (err) {
         h.values = before;
@@ -297,8 +297,8 @@ function openValueModal(id, dateStr) {
     openModal(`
         <div class="modal-header">${esc(h.name)} · ${day}</div>
         ${h.kind === 'scale' ? `
-            <div class="scale-input big">${SCALE_FACES.map((face, i) => `
-                <button class="scale-btn ${v === i + 1 ? 'on' : ''}" onclick="closeModal(); setTrackerValue('${id}', '${dateStr}', ${i + 1})">${face}<small>${i + 1}</small></button>`).join('')}
+            <div class="scale-input big">${SCALE_LABELS.map((label, i) => `
+                <button class="scale-btn ${v === i + 1 ? 'on' : ''}" onclick="closeModal(); setTrackerValue('${id}', '${dateStr}', ${i + 1})">${i + 1}<small>${label}</small></button>`).join('')}
             </div>` : `
             <form class="task-modal-form" onsubmit="event.preventDefault(); const x = document.getElementById('vmValue').value; closeModal(); setTrackerValue('${id}', '${dateStr}', x)">
                 <label class="value-input big"><input type="number" step="any" inputmode="decimal" class="input" id="vmValue" value="${v === null ? '' : v}" autofocus>
@@ -332,7 +332,7 @@ async function toggleHabitDate(id, dateStr) {
         Object.assign(habit, data.habit);
         renderHabitViews();
         if (data.done && [3, 7, 14, 21, 30, 50, 100, 365].includes(habit.streak) && dateStr === todayStr()) {
-            toast(`🔥 ${habit.streak}-${habit.targetPerWeek >= 7 ? 'day' : 'week'} streak on “${habit.name}”!`, 'success');
+            toast(`${habit.streak}-${habit.targetPerWeek >= 7 ? 'day' : 'week'} streak on “${habit.name}”`, 'success');
         }
     } catch (err) {
         habit.completions = before;
@@ -374,7 +374,7 @@ function openHabitModal(id, preset = {}) {
     const h = id ? habits.find(x => x._id === id) : null;
     const v = h || { kind: 'check', targetPerWeek: 7, area: 'other', goalType: 'atLeast', ...preset };
     const kind = v.kind || 'check';
-    const kindLabels = { check: '✓ Yes / no', number: '# Number', scale: '🙂 Rating 1–5' };
+    const kindLabels = { check: `${icon('check')}Yes / no`, number: `${icon('hash')}Number`, scale: `${icon('sliders')}Rating 1–5` };
     openModal(`
         <div class="modal-header">${h ? 'Edit tracker' : 'New tracker'}</div>
         <form class="task-modal-form" id="trackerForm" data-kind="${kind}" onsubmit="event.preventDefault(); saveHabitModal(${h ? `'${h._id}'` : 'null'})">

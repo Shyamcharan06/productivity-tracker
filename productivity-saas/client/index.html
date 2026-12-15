@@ -1273,11 +1273,17 @@
 </style>
     <!-- Feature styles load after the base styles so they can extend them -->
     <link rel="stylesheet" href="css/features.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <!-- Design system: neutral palette, type scale, layout. Overrides the base styles above -->
+    <link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
     <!-- AUTH SECTION -->
     <div id="authSection" class="auth-container">
         <div class="auth-card">
+            <div class="auth-brand"><span class="brand-mark" data-icon="logo"></span></div>
             <h1 class="auth-title">Productivity Tracker</h1>
             <p class="auth-subtitle" id="authSubtitle">Sign in to your account</p>
         <div id="authMessage"></div>
@@ -1321,28 +1327,32 @@
 <div id="appSection" class="hidden">
     <div class="app-container">
         <nav class="sidebar">
+            <div class="sidebar-brand">
+                <span class="brand-mark" data-icon="logo"></span>
+                <span class="sidebar-label">Productivity Tracker</span>
+            </div>
             <a href="#" class="sidebar-item active" data-page="home">
-                <span class="sidebar-icon">☀️</span>
+                <span class="sidebar-icon" data-icon="today"></span>
                 <span class="sidebar-label">Today</span>
             </a>
             <a href="#" class="sidebar-item" data-page="tasks">
-                <span class="sidebar-icon">✅</span>
+                <span class="sidebar-icon" data-icon="tasks"></span>
                 <span class="sidebar-label">Tasks</span>
             </a>
             <a href="#" class="sidebar-item" data-page="habits">
-                <span class="sidebar-icon">🌱</span>
+                <span class="sidebar-icon" data-icon="track"></span>
                 <span class="sidebar-label">Track</span>
             </a>
             <a href="#" class="sidebar-item" data-page="pomodoro">
-                <span class="sidebar-icon">⏳</span>
+                <span class="sidebar-icon" data-icon="timer"></span>
                 <span class="sidebar-label">Focus</span>
             </a>
             <a href="#" class="sidebar-item" data-page="notes">
-                <span class="sidebar-icon">📝</span>
+                <span class="sidebar-icon" data-icon="notes"></span>
                 <span class="sidebar-label">Notes</span>
             </a>
             <a href="#" class="sidebar-item" data-page="review">
-                <span class="sidebar-icon">📊</span>
+                <span class="sidebar-icon" data-icon="chart"></span>
                 <span class="sidebar-label">Insights</span>
             </a>
         </nav>
@@ -1352,39 +1362,54 @@
                 <h1 class="page-title" id="pageTitle">Dashboard</h1>
                 <div class="header-actions">
                     <span class="username" id="username">Welcome</span>
-                    <button class="theme-toggle" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onclick="showShortcutHelp()">⌨️</button>
-                    <div class="theme-toggle" id="themeToggle">
-                        <span id="themeIcon">🌙</span>
-                    </div>
-                    <button class="btn btn-secondary" onclick="logout()">Sign Out</button>
+                    <button class="theme-toggle" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onclick="showShortcutHelp()"><span data-icon="keyboard"></span></button>
+                    <button class="theme-toggle" id="themeToggle" title="Switch theme" aria-label="Switch theme">
+                        <span id="themeIcon"></span>
+                    </button>
+                    <button class="btn btn-secondary btn-signout" onclick="logout()"><span data-icon="logout"></span><span>Sign out</span></button>
                 </div>
             </div>
 
             <!-- HOME PAGE -->
             <div id="page-home" class="page-content">
-                <div class="home-hero mb-30">
-                    <div>
+                <section class="home-hero">
+                    <div class="home-hero-text">
+                        <div class="eyebrow" id="homeDate"></div>
                         <h2 id="homeGreeting">Hello</h2>
-                        <p id="homeSummary"></p>
+                        <div class="home-meta" id="homeSummary"></div>
                         <p class="home-focus-task" id="homeFocusTask"></p>
                     </div>
                     <button class="btn timer-pill" onclick="navigateTo('pomodoro'); if (!pomodoroInterval && !timerPaused) startPomodoro();">
-                        <span id="homeTimerDisplay">25:00</span><span id="homeTimerBtn">Start Focus Session</span>
+                        <span data-icon="play"></span>
+                        <span id="homeTimerBtn">Start focus session</span>
+                        <span class="timer-pill-time" id="homeTimerDisplay">25:00</span>
                     </button>
-                </div>
+                </section>
 
-                <div class="grid-3 mb-30 home-stats">
-                    <button class="card stat-card stat-button" onclick="document.getElementById('dayLog').scrollIntoView({ behavior: 'smooth' })" title="Share of today's plan you kept">
-                        <div class="stat-value" id="homeFollowThrough">—</div>
-                        <div class="stat-label">Plan kept today</div>
+                <div class="kpi-row home-stats">
+                    <button class="kpi" onclick="document.getElementById('dayLog').scrollIntoView({ behavior: 'smooth' })" title="Share of today's plan you kept">
+                        <span class="kpi-label"><span data-icon="check-circle"></span>Plan kept</span>
+                        <span class="stat-value" id="homeFollowThrough">—</span>
+                        <span class="kpi-bar"><span></span></span>
+                        <span class="kpi-sub">of today's plan</span>
                     </button>
-                    <button class="card stat-card stat-button" onclick="showScoreBreakdown('focus')" title="How is this calculated?">
-                        <div class="stat-value" id="homeFocusScore">–</div>
-                        <div class="stat-label">Focus score today <span class="why">why?</span></div>
+                    <button class="kpi" onclick="navigateTo('habits')" title="Habits and trackers with a goal, hit today">
+                        <span class="kpi-label"><span data-icon="target"></span>Goals hit</span>
+                        <span class="stat-value" id="homeGoals">—</span>
+                        <span class="kpi-bar"><span></span></span>
+                        <span class="kpi-sub" id="homeGoalsSub">today</span>
                     </button>
-                    <button class="card stat-card stat-button" onclick="showScoreBreakdown('productivity')" title="How is this calculated?">
-                        <div class="stat-value" id="homeProductivityScore">–</div>
-                        <div class="stat-label">Productivity this week <span class="why">why?</span></div>
+                    <button class="kpi" onclick="showScoreBreakdown('focus')" title="How is this calculated?">
+                        <span class="kpi-label"><span data-icon="timer"></span>Focus score</span>
+                        <span class="stat-value" id="homeFocusScore">–</span>
+                        <span class="kpi-bar"><span></span></span>
+                        <span class="kpi-sub">today · see breakdown</span>
+                    </button>
+                    <button class="kpi" onclick="showScoreBreakdown('productivity')" title="How is this calculated?">
+                        <span class="kpi-label"><span data-icon="chart"></span>Productivity</span>
+                        <span class="stat-value" id="homeProductivityScore">–</span>
+                        <span class="kpi-bar"><span></span></span>
+                        <span class="kpi-sub">this week · see breakdown</span>
                     </button>
                 </div>
 
@@ -1392,11 +1417,11 @@
                     <div class="card daylog-card" id="dayLog"></div>
                     <div class="today-side">
                         <div class="card">
-                            <h2 class="section-title section-title-row">Due today <button class="link-btn" onclick="openTaskModal()">+ Add</button></h2>
+                            <div class="card-head"><h2 class="section-title">Due today</h2><button class="link-btn" onclick="openTaskModal()"><span data-icon="plus"></span>Add task</button></div>
                             <div id="homeTodayTasks"></div>
                         </div>
                         <div class="card">
-                            <h2 class="section-title section-title-row">Track today <button class="link-btn" onclick="navigateTo('habits')">Manage</button></h2>
+                            <div class="card-head"><h2 class="section-title">Track today</h2><button class="link-btn" onclick="navigateTo('habits')">Manage</button></div>
                             <div id="homeHabits" class="mini-habits"></div>
                         </div>
                     </div>
@@ -1431,8 +1456,8 @@
                         <option value="low">Low</option>
                     </select>
                     <div class="segmented">
-                        <button data-task-view="list" onclick="toggleTaskView('list')">☰ List</button>
-                        <button data-task-view="board" onclick="toggleTaskView('board')">▦ Board</button>
+                        <button data-task-view="list" onclick="toggleTaskView('list')"><span data-icon="list"></span> List</button>
+                        <button data-task-view="board" onclick="toggleTaskView('board')"><span data-icon="board"></span> Board</button>
                     </div>
                 </div>
                 <div id="taskTagFilters" class="chip-row mb-20"></div>
@@ -1446,7 +1471,7 @@
                 <div class="card mb-30 track-intro">
                     <div class="section-title-row">
                         <h2 class="section-title">What do you want to keep track of?</h2>
-                        <button class="btn btn-small" onclick="openHabitModal()">+ New tracker</button>
+                        <button class="btn btn-small" onclick="openHabitModal()"><span data-icon="plus"></span>New tracker</button>
                     </div>
                     <p class="hint">Habits, numbers (sleep, water, money, screen time) and 1–5 ratings (mood, energy). Tap a suggestion to add it:</p>
                     <div class="tpl-chips" id="trackerTemplates"></div>
@@ -1568,6 +1593,7 @@
     </div>
 </div>
 
+<script src="js/icons.js"></script>
 <script src="js/core.js"></script>
 <script src="js/tasks.js"></script>
 <script src="js/habits.js"></script>
@@ -1600,14 +1626,14 @@
 
     const theme = localStorage.getItem('theme') || 'dark';
     document.documentElement.setAttribute('data-theme', theme);
-    document.getElementById('themeIcon').textContent = theme === 'dark' ? '🌙' : '☀️';
+    document.getElementById('themeIcon').innerHTML = icon(theme === 'dark' ? 'moon' : 'sun');
 
     document.getElementById('themeToggle')?.addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme');
         const next = current === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('theme', next);
-        document.getElementById('themeIcon').textContent = next === 'dark' ? '🌙' : '☀️';
+        document.getElementById('themeIcon').innerHTML = icon(next === 'dark' ? 'moon' : 'sun');
     });
 
     if (token) {
@@ -1882,8 +1908,8 @@
         const status = document.getElementById('monitorStatus');
         if (autoMonitorEnabled) {
             status.textContent = pomodoroInterval && timerMode === 'focus'
-                ? '🟢 Monitoring active - tracking tab switches'
-                : '🟡 Monitor enabled - waiting for session';
+                ? 'Monitoring active: tracking tab switches'
+                : 'Monitor on: waiting for a session';
             status.classList.add('active');
         } else {
             status.textContent = 'Monitor disabled';

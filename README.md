@@ -42,6 +42,7 @@ A full-stack personal tracker for both productivity and everyday life. It combin
 - **Notes**: Markdown notes with checklists you can tick in place, pinning, editing (write/preview), and search with highlighting
 - **Quality of life**
   - Keyboard shortcuts (press `?`): `1`–`6` switch pages (Today, Tasks, Track, Focus, Notes, Insights), `N` new task, `/` search, `Space` start/pause timer, `B` board view, `T` theme
+  - Consistent, minimal interface: one set of line icons (no emoji), the Inter typeface, and matching light and dark themes
   - Toast notifications, loading states (including a notice while the free-tier server wakes up), and helpful empty states
   - Responsive layout with a bottom tab bar on mobile
   - Installable as an app (PWA) with an offline-capable shell
@@ -111,7 +112,7 @@ productivity-saas/
 │   └── .env
 └── client/
     ├── index.html       # App shell, base styles, auth, distractions
-    ├── js/              # Feature modules: core, today, tasks, habits, focus, home, review, notes
+    ├── js/              # Feature modules: icons, core, today, tasks, habits, focus, home, review, notes
     ├── css/features.css # Styles for the feature modules and mobile layout
     ├── icons/           # App icons
     ├── manifest.webmanifest

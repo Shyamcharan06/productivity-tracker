@@ -107,13 +107,13 @@ function finishTimer() {
     if (timerMode === 'focus') {
         const task = focusTask();
         savePomodoroSession(false);
-        notify('Focus session complete 🎉', task ? `Nice work on “${task.title}”. Time for a break.` : 'Time for a break.');
+        notify('Focus session complete', task ? `Nice work on “${task.title}”. Time for a break.` : 'Time for a break.');
         showCompletionModal();
         resetPomodoro();
         return;
     } else {
         notify('Break over', 'Ready for another focus session?');
-        toast('Break over: ready when you are ▶', 'info');
+        toast('Break over: ready when you are', 'info');
         timerMode = 'focus';
         resetPomodoro();
     }
@@ -217,7 +217,7 @@ function syncTimerUI() {
     if (select) select.disabled = active;
 
     const homeBtn = document.getElementById('homeTimerBtn');
-    if (homeBtn) homeBtn.textContent = running ? 'Open timer' : timerPaused ? 'Resume session' : 'Start Focus Session';
+    if (homeBtn) homeBtn.textContent = running ? 'Open timer' : timerPaused ? 'Resume session' : 'Start focus session';
 
     updateMonitorStatus();
     updateFocusTaskLabel();
@@ -249,7 +249,7 @@ function playAlarm() {
 function showCompletionModal() {
     const messages = [
         'Great work! Take a well-deserved break.',
-        "Session complete! You're on fire today! 🔥",
+        "Session complete. Strong day so far.",
         'Awesome focus! Keep up the momentum.',
         'Well done! Time to recharge.',
         "Session crushed! You're making progress."
@@ -320,7 +320,7 @@ function renderCompletedSessions() {
     const todayList = todaysSessions();
 
     if (!todayList.length) {
-        list.innerHTML = '<div class="empty-state">No sessions yet today. Your first one is the hardest. ▶</div>';
+        list.innerHTML = '<div class="empty-state">No sessions yet today. Start one when you are ready.</div>';
         return;
     }
 
@@ -335,9 +335,9 @@ function renderCompletedSessions() {
                 <div class="session-duration">${duration} min</div>
                 <div class="session-details">
                     <span>${time}</span>
-                    ${task ? `<span class="session-task">📌 ${esc(task.title)}</span>` : ''}
-                    <span>${session.interrupted ? '⚠️ Interrupted' : '✅ Completed'}</span>
-                    <span>🎯 ${distractionCount} distraction${distractionCount === 1 ? '' : 's'}</span>
+                    ${task ? `<span class="session-task">${icon('tasks')}${esc(task.title)}</span>` : ''}
+                    <span>${session.interrupted ? icon('alert') + 'Interrupted' : icon('check') + 'Completed'}</span>
+                    <span>${icon('target')}${distractionCount} distraction${distractionCount === 1 ? '' : 's'}</span>
                 </div>
             </div>`;
     }).join('');

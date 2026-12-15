@@ -150,7 +150,7 @@ function openModal(innerHtml, { wide = false } = {}) {
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `
         <div class="modal ${wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true">
-            <button class="modal-close" aria-label="Close" onclick="closeModal()">×</button>
+            <button class="modal-close" aria-label="Close" onclick="closeModal()">${icon('x')}</button>
             ${innerHtml}
         </div>`;
     overlay.addEventListener('mousedown', e => { if (e.target === overlay) closeModal(); });

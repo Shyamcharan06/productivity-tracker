@@ -22,12 +22,20 @@ function scoreClass(score) {
     return score >= 75 ? 'score-good' : score >= 45 ? 'score-ok' : 'score-low';
 }
 
+// Fill the thin progress bar under a stat tile (pct 0-100, or null for empty)
+function setKpiBar(el, pct, cls = '') {
+    const bar = el?.closest('.kpi')?.querySelector('.kpi-bar span');
+    if (!bar) return;
+    bar.style.width = (pct === null || pct === undefined ? 0 : Math.max(0, Math.min(100, pct))) + '%';
+    bar.className = cls;
+}
+
 function renderHomeScores() {
     if (!scoreBreakdown) return;
     const f = document.getElementById('homeFocusScore');
     const p = document.getElementById('homeProductivityScore');
-    if (f) { f.textContent = scoreBreakdown.focus.score; f.className = 'stat-value ' + scoreClass(scoreBreakdown.focus.score); }
-    if (p) { p.textContent = scoreBreakdown.productivity.score; p.className = 'stat-value ' + scoreClass(scoreBreakdown.productivity.score); }
+    if (f) { f.textContent = scoreBreakdown.focus.score; f.className = 'stat-value ' + scoreClass(scoreBreakdown.focus.score); setKpiBar(f, scoreBreakdown.focus.score, scoreClass(scoreBreakdown.focus.score)); }
+    if (p) { p.textContent = scoreBreakdown.productivity.score; p.className = 'stat-value ' + scoreClass(scoreBreakdown.productivity.score); setKpiBar(p, scoreBreakdown.productivity.score, scoreClass(scoreBreakdown.productivity.score)); }
 }
 
 async function showScoreBreakdown(which) {
@@ -76,7 +84,7 @@ async function showScoreBreakdown(which) {
         <div class="bd-score ${scoreClass(data.score)}">${data.score}<small>/100</small></div>
         <p class="bd-intro">${intro}</p>
         <div class="bd-list">${rows}</div>
-        ${tip ? `<p class="bd-tip">💡 ${tip}</p>` : ''}`);
+        ${tip ? `<p class="bd-tip">${icon('lightbulb')}<span>${tip}</span></p>` : ''}`);
 }
 
 function renderHome() {
@@ -96,14 +104,27 @@ function renderHome() {
     const hour = new Date().getHours();
     const name = currentUser?.name ? currentUser.name.split(' ')[0] : '';
     set('homeGreeting', `${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? ', ' + name : ''}`);
+    set('homeDate', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
     const remaining = overdue.length + dueToday.length;
-    const bits = [
-        remaining ? `${remaining} task${remaining === 1 ? '' : 's'} left${overdue.length ? ` (${overdue.length} overdue)` : ''}`
-            : doneToday.length ? 'All tasks done 🎉' : 'Nothing due',
-        `${formatMinutes(focusMin)} focused`,
-        targets.length ? `${habitsDone}/${targets.length} goals hit` : null
+    const chips = [
+        [overdue.length ? 'alert' : 'tasks',
+            remaining ? `${remaining} task${remaining === 1 ? '' : 's'} left${overdue.length ? ` · ${overdue.length} overdue` : ''}`
+                : doneToday.length ? 'All tasks done' : 'Nothing due', overdue.length ? 'warn' : ''],
+        ['timer', `${formatMinutes(focusMin)} focused`, ''],
+        doneToday.length ? ['check', `${doneToday.length} completed`, ''] : null
     ].filter(Boolean);
-    set('homeSummary', bits.join(' · '));
+    const summaryEl = document.getElementById('homeSummary');
+    if (summaryEl) summaryEl.innerHTML = chips.map(([ic, text, cls]) => `<span class="meta-chip ${cls}">${icon(ic)}${esc(text)}</span>`).join('');
+
+    // Goals hit today (habits and trackers that have a target)
+    const goalsEl = document.getElementById('homeGoals');
+    if (goalsEl) {
+        const pct = targets.length ? Math.round(habitsDone / targets.length * 100) : null;
+        goalsEl.textContent = targets.length ? `${habitsDone}/${targets.length}` : '—';
+        goalsEl.className = 'stat-value ' + (pct === null ? '' : scoreClass(pct));
+        setKpiBar(goalsEl, pct, pct === null ? '' : scoreClass(pct));
+        set('homeGoalsSub', targets.length ? 'today' : 'add a tracker');
+    }
 
     // Today's task list
     const todayEl = document.getElementById('homeTodayTasks');
@@ -118,27 +139,28 @@ function renderHome() {
                      onkeydown="if(event.key==='Enter') toggleTask('${t._id}')"></div>
                 <span class="mini-task-title" onclick="openTaskModal('${t._id}')">${esc(t.title)}</span>
                 ${isOverdue(t) ? `<span class="task-due due-late">${formatDue(t)}</span>` : `<span class="priority-badge priority-${t.priority}">${t.priority}</span>`}
-                <button class="icon-btn" title="Focus on this" onclick="startFocusOnTask('${t._id}')">▶</button>
+                <button class="icon-btn" title="Focus on this" aria-label="Start a focus session for this task" onclick="startFocusOnTask('${t._id}')">${icon('play')}</button>
             </div>`).join('') + (all.filter(t => !planned.has(t._id)).length > 8 ? `<a href="#" class="see-all" onclick="navigateTo('tasks'); return false;">See all →</a>` : '')
-            : `<div class="empty-state small">${all.length ? 'Everything due today is in your plan 👌' : 'Nothing due today ✨'}</div>`;
+            : `<div class="empty-state small">${all.length ? 'Everything due today is already in your plan.' : 'Nothing due today.'}</div>`;
     }
 
     // Today's trackers: tick habits, type numbers, tap a rating.
     // Skip the redraw while a number box here has focus, so typing isn't lost.
     const habitsEl = document.getElementById('homeHabits');
-    if (habitsEl && !habitsEl.contains(document.activeElement)) {
+    const typing = document.activeElement?.tagName === 'INPUT' && habitsEl?.contains(document.activeElement);
+    if (habitsEl && !typing) {
         habitsEl.innerHTML = habits.length ? sortedTrackers().map(h => {
             const done = habitDoneOn(h, today);
             if (!h.kind || h.kind === 'check') return `
             <button class="mini-habit ${done ? 'done' : ''}" style="--habit-color:${esc(h.color)}" onclick="toggleHabitDate('${h._id}', '${today}')">
-                <span class="mini-habit-check">${done ? '✓' : ''}</span>
+                <span class="mini-habit-check">${done ? icon('check') : ''}</span>
                 <span class="mini-habit-name">${esc(h.name)}</span>
-                <span class="mini-habit-streak">${h.streak ? `🔥 ${h.streak}` : ''}</span>
+                <span class="mini-habit-streak">${h.streak ? `${icon('flame')}${h.streak}` : ''}</span>
             </button>`;
             const target = trackerHasTarget(h);
             return `
             <div class="mini-habit mini-measure ${done ? 'done' : ''}" style="--habit-color:${esc(h.color)}">
-                <span class="mini-habit-check" title="${target ? (done ? 'Goal hit' : esc(trackerGoalText(h))) : ''}">${done ? '✓' : ''}</span>
+                <span class="mini-habit-check" title="${target ? (done ? 'Goal hit' : esc(trackerGoalText(h))) : ''}">${done ? icon('check') : ''}</span>
                 <span class="mini-habit-name" title="${esc(trackerGoalText(h))}">${esc(h.name)}</span>
                 ${trackerInputHtml(h, today, { compact: true })}
             </div>`;

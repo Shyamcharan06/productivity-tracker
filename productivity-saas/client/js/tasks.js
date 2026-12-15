@@ -71,15 +71,15 @@ function taskMeta(task) {
     const subs = task.subtasks || [];
     if (subs.length) {
         const done = subs.filter(s => s.done).length;
-        parts.push(`<span class="meta ${done === subs.length ? 'meta-good' : ''}" title="Subtasks">☑ ${done}/${subs.length}</span>`);
+        parts.push(`<span class="meta ${done === subs.length ? 'meta-good' : ''}" title="Subtasks">${icon('subtasks')}${done}/${subs.length}</span>`);
     }
     if (task.focusMinutes || task.estimatedMinutes) {
         const over = task.estimatedMinutes && task.focusMinutes > task.estimatedMinutes;
         const est = task.estimatedMinutes ? ` / ${formatMinutes(task.estimatedMinutes)}` : '';
-        parts.push(`<span class="meta ${over ? 'meta-warn' : ''}" title="Focus time logged${est ? ' / estimate' : ''}">⏱ ${formatMinutes(task.focusMinutes)}${est}</span>`);
+        parts.push(`<span class="meta ${over ? 'meta-warn' : ''}" title="Focus time logged${est ? ' / estimate' : ''}">${icon('clock')}${formatMinutes(task.focusMinutes)}${est}</span>`);
     }
     if (task.recurrence && task.recurrence !== 'none') {
-        parts.push(`<span class="meta" title="Repeats ${task.recurrence}">🔁 ${task.recurrence}</span>`);
+        parts.push(`<span class="meta" title="Repeats ${task.recurrence}">${icon('repeat')}${task.recurrence}</span>`);
     }
     (task.tags || []).forEach(tag => parts.push(`<span class="tag" onclick="event.stopPropagation(); setTaskTag('${esc(tag)}')">#${esc(tag)}</span>`));
     return parts.join('');
@@ -101,8 +101,8 @@ function taskRowHtml(task) {
             </div>
             <span class="priority-badge priority-${task.priority}">${task.priority}</span>
             <span class="task-due ${isOverdue(task) ? 'due-late' : ''}">${formatDue(task)}</span>
-            ${!done ? `<button class="icon-btn" title="Start a focus session on this task" onclick="event.stopPropagation(); startFocusOnTask('${task._id}')">▶</button>` : ''}
-            <button class="icon-btn" title="Delete" onclick="event.stopPropagation(); deleteTask('${task._id}')">🗑️</button>
+            ${!done ? `<button class="icon-btn" title="Start a focus session on this task" onclick="event.stopPropagation(); startFocusOnTask('${task._id}')">${icon('play')}</button>` : ''}
+            <button class="icon-btn" title="Delete" onclick="event.stopPropagation(); deleteTask('${task._id}')">${icon('trash')}</button>
         </div>`;
 }
 
@@ -164,7 +164,7 @@ function renderTasks() {
     if (!active.length) {
         html = filtered
             ? '<div class="empty-state">No tasks match these filters. <a href="#" onclick="clearTaskFilters(); return false;">Clear filters</a></div>'
-            : `<div class="empty-state"><div class="empty-icon">🎉</div>Nothing on your plate.<br><small>Add a task above, or press <kbd>N</kbd>. Try “Read chapter 4 #study !high”.</small></div>`;
+            : `<div class="empty-state"><div class="empty-icon">${icon('inbox')}</div>Nothing on your plate.<br><small>Add a task above, or press <kbd>N</kbd>. Try “Read chapter 4 #study !high”.</small></div>`;
     }
 
     if (completed.length) {
@@ -224,7 +224,7 @@ async function updateTask(id, changes) {
     if (i >= 0) tasks[i] = { ...tasks[i], ...data.task };
     if (data.nextTask) {
         tasks.unshift({ ...data.nextTask, focusMinutes: 0 });
-        toast(`🔁 Next one scheduled for ${formatDue(data.nextTask)}`, 'info');
+        toast(`Next one scheduled for ${formatDue(data.nextTask)}`, 'info');
     }
     refreshTaskViews();
     return data;
@@ -263,7 +263,7 @@ async function toggleTask(id) {
     const completing = task.status !== 'completed';
     try {
         await updateTask(id, { status: completing ? 'completed' : 'todo' });
-        if (completing) toast('✅ Nice, task done!');
+        if (completing) toast('Task completed');
     } catch (err) {
         toast('Failed to update task: ' + err.message, 'error');
     }
@@ -362,12 +362,12 @@ function openTaskModal(id) {
             </div>
 
             ${task && (task.focusMinutes || task.focusSessions) ? `
-                <div class="task-focus-summary">⏱ ${formatMinutes(task.focusMinutes)} focused across ${task.focusSessions} session${task.focusSessions === 1 ? '' : 's'}
+                <div class="task-focus-summary">${icon('clock')}${formatMinutes(task.focusMinutes)} focused across ${task.focusSessions} session${task.focusSessions === 1 ? '' : 's'}
                 ${task.estimatedMinutes ? ` · ${Math.round(task.focusMinutes / task.estimatedMinutes * 100)}% of estimate` : ''}</div>` : ''}
 
             <div class="modal-actions">
                 ${task ? `<button type="button" class="btn btn-danger" onclick="deleteTask('${task._id}')">Delete</button>` : ''}
-                ${task && task.status !== 'completed' ? `<button type="button" class="btn btn-secondary" onclick="closeModal(); startFocusOnTask('${task._id}')">▶ Focus on this</button>` : ''}
+                ${task && task.status !== 'completed' ? `<button type="button" class="btn btn-secondary" onclick="closeModal(); startFocusOnTask('${task._id}')">${icon('play')}Focus on this</button>` : ''}
                 <span style="flex:1"></span>
                 <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
                 <button type="submit" class="btn">${task ? 'Save' : 'Add task'}</button>
